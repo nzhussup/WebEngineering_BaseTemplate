@@ -1,10 +1,16 @@
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
+import type { BearSource } from './bears/bear.js';
+import { registerBearRoutes } from './bears/routes.js';
+import { createWikipediaBearSource } from './bears/wikipedia.js';
 
 const apiVersion = '1.0.0';
 
-export function buildApp(): FastifyInstance {
+export function buildApp(
+  options: { bearSource?: BearSource } = {}
+): FastifyInstance {
   const app = Fastify({ logger: true });
+  const bearSource = options.bearSource ?? createWikipediaBearSource();
 
   app.get(
     '/health',
@@ -29,6 +35,8 @@ export function buildApp(): FastifyInstance {
       uptime: process.uptime(),
     })
   );
+
+  registerBearRoutes(app, bearSource);
 
   return app;
 }

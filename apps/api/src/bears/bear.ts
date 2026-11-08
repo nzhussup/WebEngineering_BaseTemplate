@@ -1,0 +1,28 @@
+import { z } from 'zod';
+
+export const bearSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    name: z.string().trim().min(1),
+    binomial: z.string().trim().min(1),
+    imageUrl: z.string().url().nullable(),
+    range: z.string().trim().min(1),
+  })
+  .strict();
+
+export const bearsSchema = z.array(bearSchema).min(1);
+
+export type Bear = z.infer<typeof bearSchema>;
+
+export interface BearSource {
+  getBears: () => Promise<readonly Bear[]>;
+  getBear: (id: string) => Promise<Bear | undefined>;
+}
+
+export function createBearId(binomial: string): string {
+  return binomial
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}

@@ -1,7 +1,11 @@
-import type { Bear } from './types.ts';
+interface ParsedBear {
+  readonly name: string;
+  readonly binomial: string;
+  readonly fileName: string;
+  readonly range: string;
+}
 
 function readField(row: string, field: string): string {
-  // A field ends at the next named parameter, not at a pipe inside a wiki link.
   const match = row.match(
     new RegExp('\\|\\s*' + field + '\\s*=([\\s\\S]*?)(?=\\|\\s*[\\w-]+\\s*=|$)')
   );
@@ -17,9 +21,10 @@ function plainText(value: string): string {
     .trim();
 }
 
-export function extractBears(wikitext: string): Bear[] {
-  const bears: Bear[] = [];
+export function parseBears(wikitext: string): ParsedBear[] {
+  const bears: ParsedBear[] = [];
   const seen = new Set<string>();
+
   wikitext
     .split(/\{\{Species table\/row\s*/i)
     .slice(1)
@@ -28,9 +33,7 @@ export function extractBears(wikitext: string): Bear[] {
       const binomial = plainText(readField(row, 'binomial'));
       const range = plainText(readField(row, 'range'));
       if (name === '' || binomial === '' || range === '') {
-        throw new Error(
-          'A Wikipedia species row is missing its name, scientific name, or range.'
-        );
+        throw new Error('A species row is missing required data.');
       }
       if (seen.has(binomial)) return;
       seen.add(binomial);
@@ -41,13 +44,9 @@ export function extractBears(wikitext: string): Bear[] {
         range,
       });
     });
-  if (
-    bears.length === 0 &&
-    !/\{\{Species table(?=\s|\||\}\})/i.test(wikitext)
-  ) {
-    throw new Error(
-      'No species rows found; the Wikipedia page format may have changed.'
-    );
+
+  if (bears.length === 0) {
+    throw new Error('No bear species rows were found.');
   }
   return bears;
 }

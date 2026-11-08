@@ -5,16 +5,12 @@ import { SafeImage } from '../shared/SafeImage.tsx';
 import { Highlight } from '../search/Highlight.tsx';
 import { getBearId } from './bearRoutes.ts';
 
-export interface BearView extends Bear {
-  readonly imageUrl: string | null;
-  readonly imageError: boolean;
-}
 export function BearCard({
   bear,
   query,
   linkToDetail = true,
 }: {
-  readonly bear: BearView;
+  readonly bear: Bear;
   readonly query: string;
   readonly linkToDetail?: boolean;
 }): ReactElement {
@@ -27,9 +23,6 @@ export function BearCard({
         description={'Image of ' + bear.name}
         width={200}
       />
-      {bear.imageError && (
-        <p>Image could not be loaded. A placeholder is shown.</p>
-      )}
       <p>
         <b>
           {linkToDetail ? (
@@ -57,13 +50,13 @@ export function BearList({
   bears,
   query,
 }: {
-  readonly bears: readonly BearView[];
+  readonly bears: readonly Bear[];
   readonly query: string;
 }): ReactElement {
   return (
     <div className="bear-list">
       {bears.map((bear) => (
-        <BearCard key={bear.binomial} bear={bear} query={query} />
+        <BearCard key={bear.id} bear={bear} query={query} />
       ))}
     </div>
   );

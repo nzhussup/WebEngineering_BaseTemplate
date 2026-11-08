@@ -2,8 +2,7 @@ import type { ReactElement } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Highlight } from '../search/Highlight.tsx';
 import { BearCard } from './BearCard.tsx';
-import { getBearId } from './bearRoutes.ts';
-import { useBears } from './useBears.ts';
+import { useBear } from './useBears.ts';
 
 export function BearDetailPage({
   query,
@@ -12,19 +11,16 @@ export function BearDetailPage({
 }): ReactElement {
   const { bearId } = useParams();
   const location = useLocation();
-  const { state, reload } = useBears();
+  const { state, reload } = useBear(bearId);
 
   const message =
     state.status === 'loading'
       ? 'Loading bear details...'
-      : state.status === 'empty'
-        ? 'No bears are listed in the returned species tables.'
-        : state.status === 'error'
-          ? state.message
-          : '';
+      : state.status === 'error'
+        ? state.message
+        : '';
 
   if (state.status === 'success') {
-    const bear = state.bears.find((item) => getBearId(item) === bearId);
     return (
       <article>
         <p>
@@ -32,22 +28,12 @@ export function BearDetailPage({
             Back to bear list
           </Link>
         </p>
-        {bear === undefined ? (
-          <>
-            <h2>Bear not found</h2>
-            <p>
-              The selected bear id does not match the loaded Wikipedia species
-              list.
-            </p>
-          </>
-        ) : (
-          <section className="bear-detail">
-            <h2>
-              <Highlight text={bear.name} query={query} />
-            </h2>
-            <BearCard bear={bear} query={query} linkToDetail={false} />
-          </section>
-        )}
+        <section className="bear-detail">
+          <h2>
+            <Highlight text={state.bear.name} query={query} />
+          </h2>
+          <BearCard bear={state.bear} query={query} linkToDetail={false} />
+        </section>
       </article>
     );
   }
