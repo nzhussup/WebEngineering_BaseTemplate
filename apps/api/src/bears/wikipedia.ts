@@ -21,7 +21,7 @@ const imageResponseSchema = z.object({
       z.object({
         title: z.string(),
         missing: z.string().optional(),
-        imageinfo: z.array(z.object({ url: z.string().url() })).optional(),
+        imageinfo: z.array(z.object({ url: z.url() })).optional(),
       })
     ),
   }),

@@ -1,3 +1,4 @@
+import { apiUrl } from './config.ts';
 import { readJsonResponse } from './problem.ts';
 
 export interface Comment {
@@ -28,7 +29,7 @@ export async function fetchComments(
   signal: AbortSignal
 ): Promise<readonly Comment[]> {
   const response = await fetch(
-    '/api/bears/' + encodeURIComponent(bearId) + '/comments',
+    apiUrl('/api/bears/' + encodeURIComponent(bearId) + '/comments'),
     { headers: { accept: 'application/json' }, signal }
   );
   const data = await readJsonResponse(response);
@@ -44,7 +45,7 @@ export async function createComment(
   text: string
 ): Promise<Comment> {
   const response = await fetch(
-    '/api/bears/' + encodeURIComponent(bearId) + '/comments',
+    apiUrl('/api/bears/' + encodeURIComponent(bearId) + '/comments'),
     {
       method: 'POST',
       headers: {
@@ -62,9 +63,12 @@ export async function createComment(
 }
 
 export async function deleteComment(id: string): Promise<void> {
-  const response = await fetch('/api/comments/' + encodeURIComponent(id), {
-    method: 'DELETE',
-  });
+  const response = await fetch(
+    apiUrl('/api/comments/' + encodeURIComponent(id)),
+    {
+      method: 'DELETE',
+    }
+  );
   if (response.status === 204) return;
   await readJsonResponse(response);
 }

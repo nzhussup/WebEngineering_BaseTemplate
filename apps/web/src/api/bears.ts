@@ -1,4 +1,5 @@
 import type { Bear } from '../types.ts';
+import { apiUrl } from './config.ts';
 import { readJsonResponse } from './problem.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,7 +18,7 @@ function isBear(value: unknown): value is Bear {
 }
 
 async function request(path: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     headers: { accept: 'application/json' },
     signal,
   });

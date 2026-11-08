@@ -13,6 +13,10 @@ export const commentSchema = createCommentSchema.extend({
   bearId: z.string().min(1),
   createdAt: z.string().datetime(),
 });
+export const commentsSchema = z.array(commentSchema);
+export const commentParamsSchema = z.object({
+  commentId: z.string().uuid(),
+});
 
 export type Comment = z.infer<typeof commentSchema>;
 export type NewComment = z.infer<typeof createCommentSchema>;

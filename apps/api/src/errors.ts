@@ -1,4 +1,19 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+
+export const validationIssueSchema = z.object({
+  path: z.string(),
+  message: z.string(),
+});
+
+export const problemDetailsSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string(),
+  instance: z.string(),
+  errors: z.array(validationIssueSchema).optional(),
+});
 
 export interface ValidationIssue {
   readonly path: string;

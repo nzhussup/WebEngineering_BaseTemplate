@@ -50,3 +50,13 @@ Our API uses RFC 9457 Problem Details with these common fields:
 An error response must never expose stack traces, source paths, SQL, database details, environment variables, credentials, tokens, or other internal data. Unexpected errors return a general message. The full error stays in server logs.
 
 Every request gets an `x-request-id`. The API accepts the incoming value or generates one. The same ID is returned in the response, included in the problem's `instance`, and attached to the log line. A user can report the ID, and a developer can search the logs for the exact failed request without exposing internal details to the user.
+
+## Task 5: CORS and the API contract
+
+CORS is enforced by the **browser**. The server only sends headers that say which origins are allowed. Tools such as curl and server-to-server requests do not enforce CORS.
+
+A **simple request** uses a safe-listed method, header, and content type. The browser sends it directly and checks the CORS headers on the response. A **preflighted request** starts with an `OPTIONS` request. The browser asks whether the real method and headers are allowed. `DELETE` needs a preflight. A POST with `Content-Type: application/json` also needs one because JSON is not a simple content type.
+
+`Access-Control-Allow-Origin: *` cannot be used with credentials. Credentials may include cookies or HTTP authentication belonging to a user. Allowing every website to read credentialed responses would be unsafe, so the browser requires the server to return one specific allowed origin.
+
+A BFF removes most CORS problems because the frontend and BFF normally use the same origin. Vite or nginx forwards `/api` to the backend, but the browser sees one website. The BFF's request to Wikipedia is server-to-server, so browser CORS rules do not apply.

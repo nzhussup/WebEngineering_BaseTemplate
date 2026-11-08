@@ -5,12 +5,15 @@ export const bearSchema = z
     id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     name: z.string().trim().min(1),
     binomial: z.string().trim().min(1),
-    imageUrl: z.string().url().nullable(),
+    imageUrl: z.url().nullable(),
     range: z.string().trim().min(1),
   })
   .strict();
 
 export const bearsSchema = z.array(bearSchema).min(1);
+export const bearParamsSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+});
 
 export type Bear = z.infer<typeof bearSchema>;
 
