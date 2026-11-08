@@ -6,6 +6,7 @@ import {
   type BearSource,
 } from './bear.js';
 import { parseBears } from './parser.js';
+import { UpstreamError } from '../errors.js';
 
 const wikitextResponseSchema = z.object({
   parse: z.object({
@@ -25,16 +26,6 @@ const imageResponseSchema = z.object({
     ),
   }),
 });
-
-export class UpstreamError extends Error {
-  public constructor(
-    message: string,
-    public readonly statusCode: 502 | 504
-  ) {
-    super(message);
-    this.name = 'UpstreamError';
-  }
-}
 
 interface WikipediaOptions {
   readonly apiUrl?: string;

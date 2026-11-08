@@ -33,3 +33,20 @@ Returning an empty list with `200 OK` after an upstream failure is misleading. I
 `POST` is used for creating a comment because the client sends the comment data and the server creates a new resource with a new UUID. Repeating the same `POST` can create another comment, so POST is not idempotent.
 
 This matters when a response is lost. The server may create the comment, but the client only sees a timeout. If the client retries the POST, the API may create a duplicate. A production API can prevent this with an idempotency key or a client-generated unique ID. Our current API does not yet have that protection, so clients should not retry a timed-out POST automatically.
+
+## Task 4: One error format for everything
+
+One error contract means every endpoint returns errors in the same shape. The frontend needs one parser instead of special code for validation, missing resources, upstream failures, and server bugs. It also makes the API easier to document, test, and monitor.
+
+Our API uses RFC 9457 Problem Details with these common fields:
+
+- `type`: identifies the kind of problem
+- `title`: short category name
+- `status`: HTTP status code
+- `detail`: safe explanation for the user
+- `instance`: identifies this specific failed request
+- `errors`: field-level validation messages when relevant
+
+An error response must never expose stack traces, source paths, SQL, database details, environment variables, credentials, tokens, or other internal data. Unexpected errors return a general message. The full error stays in server logs.
+
+Every request gets an `x-request-id`. The API accepts the incoming value or generates one. The same ID is returned in the response, included in the problem's `instance`, and attached to the log line. A user can report the ID, and a developer can search the logs for the exact failed request without exposing internal details to the user.

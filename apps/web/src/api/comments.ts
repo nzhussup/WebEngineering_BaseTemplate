@@ -1,3 +1,5 @@
+import { readJsonResponse } from './problem.ts';
+
 export interface Comment {
   readonly id: string;
   readonly bearId: string;
@@ -21,18 +23,6 @@ function isComment(value: unknown): value is Comment {
   );
 }
 
-async function readResponse(response: Response): Promise<unknown> {
-  const data: unknown = await response.json();
-  if (!response.ok) {
-    const message =
-      isRecord(data) && typeof data.error === 'string'
-        ? data.error
-        : 'The comments API request failed.';
-    throw new Error(message);
-  }
-  return data;
-}
-
 export async function fetchComments(
   bearId: string,
   signal: AbortSignal
@@ -41,7 +31,7 @@ export async function fetchComments(
     '/api/bears/' + encodeURIComponent(bearId) + '/comments',
     { headers: { accept: 'application/json' }, signal }
   );
-  const data = await readResponse(response);
+  const data = await readJsonResponse(response);
   if (!Array.isArray(data) || !data.every(isComment)) {
     throw new Error('The comments API returned invalid data.');
   }
@@ -64,7 +54,7 @@ export async function createComment(
       body: JSON.stringify({ author, text }),
     }
   );
-  const data = await readResponse(response);
+  const data = await readJsonResponse(response);
   if (!isComment(data)) {
     throw new Error('The comments API returned invalid data.');
   }
@@ -76,5 +66,5 @@ export async function deleteComment(id: string): Promise<void> {
     method: 'DELETE',
   });
   if (response.status === 204) return;
-  await readResponse(response);
+  await readJsonResponse(response);
 }

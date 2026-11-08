@@ -5,15 +5,28 @@ import { registerBearRoutes } from './bears/routes.js';
 import { createWikipediaBearSource } from './bears/wikipedia.js';
 import { InMemoryCommentStore, type CommentStore } from './comments/comment.js';
 import { registerCommentRoutes } from './comments/routes.js';
+import { registerErrorHandling } from './errors.js';
 
 const apiVersion = '1.0.0';
 
 export function buildApp(
-  options: { bearSource?: BearSource; commentStore?: CommentStore } = {}
+  options: {
+    bearSource?: BearSource;
+    commentStore?: CommentStore;
+    enableErrorTestRoute?: boolean;
+  } = {}
 ): FastifyInstance {
-  const app = Fastify({ logger: true });
+  const app = Fastify({
+    logger: true,
+    requestIdHeader: 'x-request-id',
+  });
   const bearSource = options.bearSource ?? createWikipediaBearSource();
   const commentStore = options.commentStore ?? new InMemoryCommentStore();
+
+  app.addHook('onRequest', (request, reply, done) => {
+    void reply.header('x-request-id', request.id);
+    done();
+  });
 
   app.get(
     '/health',
@@ -41,6 +54,15 @@ export function buildApp(
 
   registerBearRoutes(app, bearSource);
   registerCommentRoutes(app, bearSource, commentStore);
+  const enableErrorTestRoute =
+    options.enableErrorTestRoute ??
+    process.env.ENABLE_ERROR_TEST_ROUTE === 'true';
+  if (enableErrorTestRoute) {
+    app.get('/api/testing/unexpected-error', async () => {
+      throw new Error('Intentional error-handler test.');
+    });
+  }
+  registerErrorHandling(app);
 
   return app;
 }

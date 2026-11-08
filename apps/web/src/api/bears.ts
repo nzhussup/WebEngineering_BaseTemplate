@@ -1,4 +1,5 @@
 import type { Bear } from '../types.ts';
+import { readJsonResponse } from './problem.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -20,15 +21,7 @@ async function request(path: string, signal: AbortSignal): Promise<unknown> {
     headers: { accept: 'application/json' },
     signal,
   });
-  const data: unknown = await response.json();
-  if (!response.ok) {
-    const message =
-      isRecord(data) && typeof data.error === 'string'
-        ? data.error
-        : 'The bear API request failed.';
-    throw new Error(message);
-  }
-  return data;
+  return await readJsonResponse(response);
 }
 
 export async function fetchBears(
