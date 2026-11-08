@@ -6,7 +6,6 @@ import bearMp3 from '../../../media/bear.mp3';
 import bearOgg from '../../../media/bear.ogg';
 import { Highlight } from '../search/Highlight.tsx';
 import { SafeImage } from '../shared/SafeImage.tsx';
-import { CommentsSection } from '../comments/CommentsSection.tsx';
 import { BearsSection } from '../bears/BearsSection.tsx';
 
 interface Props {
@@ -98,7 +97,6 @@ export function WildlifeArticle({ query }: Props): ReactElement {
           text={'Evan Wild is an unemployed plumber from Doncaster...'}
         />
       </aside>
-      <CommentsSection query={query} />
       <BearsSection query={query} />
     </article>
   );

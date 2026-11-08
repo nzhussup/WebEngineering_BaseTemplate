@@ -23,3 +23,13 @@ The BFF changes several responsibilities:
 - **Failures:** The BFF translates an upstream failure into a clear `502` response, or `504` when Wikipedia times out.
 
 Returning an empty list with `200 OK` after an upstream failure is misleading. It says the request succeeded and there are no bears. The UI cannot tell the difference between a real empty result and a broken upstream service. A `502` clearly says our server could not get a valid response from Wikipedia, so the frontend can show an error and allow retrying.
+
+## Task 3: Design the comments API
+
+- A **safe** method should only read data. `GET` is safe because it does not intentionally change comments.
+- An **idempotent** method has the same final result when repeated. `DELETE` is idempotent because deleting the same comment again still leaves it deleted. The second response may be `404`, but the server state is still the same.
+- A **cacheable** response may be stored and reused. `GET` responses are commonly cacheable when their cache headers allow it. Responses to methods that change data usually are not cached.
+
+`POST` is used for creating a comment because the client sends the comment data and the server creates a new resource with a new UUID. Repeating the same `POST` can create another comment, so POST is not idempotent.
+
+This matters when a response is lost. The server may create the comment, but the client only sees a timeout. If the client retries the POST, the API may create a duplicate. A production API can prevent this with an idempotency key or a client-generated unique ID. Our current API does not yet have that protection, so clients should not retry a timed-out POST automatically.

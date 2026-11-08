@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { CommentsSection } from '../comments/CommentsSection.tsx';
 import { Highlight } from '../search/Highlight.tsx';
 import { BearCard } from './BearCard.tsx';
 import { useBear } from './useBears.ts';
@@ -33,6 +34,7 @@ export function BearDetailPage({
             <Highlight text={state.bear.name} query={query} />
           </h2>
           <BearCard bear={state.bear} query={query} linkToDetail={false} />
+          <CommentsSection bearId={state.bear.id} query={query} />
         </section>
       </article>
     );
