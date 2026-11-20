@@ -15,7 +15,12 @@ import { registerBearRoutes } from './bears/routes.js';
 import { createWikipediaBearSource } from './bears/wikipedia.js';
 import { InMemoryCommentStore, type CommentStore } from './comments/comment.js';
 import { registerCommentRoutes } from './comments/routes.js';
-import { registerErrorHandling } from './errors.js';
+import type { Database } from './database.js';
+import {
+  problemDetailsSchema,
+  registerErrorHandling,
+  ServiceUnavailableError,
+} from './errors.js';
 
 const apiVersion = '1.0.0';
 const healthSchema = z.object({
@@ -23,22 +28,13 @@ const healthSchema = z.object({
   version: z.string(),
   uptime: z.number().nonnegative(),
 });
-
-function defaultCorsOrigins(): string[] {
-  const configured = process.env.CORS_ALLOWED_ORIGINS;
-  if (configured !== undefined) {
-    return configured
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin !== '');
-  }
-  return [
-    'http://localhost:4173',
-    'http://127.0.0.1:4173',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-  ];
-}
+const readinessSchema = z.object({ status: z.literal('ready') });
+const developmentCorsOrigins = [
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
 
 export function buildApp(
   options: {
@@ -46,6 +42,7 @@ export function buildApp(
     commentStore?: CommentStore;
     enableErrorTestRoute?: boolean;
     corsAllowedOrigins?: readonly string[];
+    database?: Database;
   } = {}
 ): FastifyInstance {
   const app = Fastify({
@@ -54,7 +51,8 @@ export function buildApp(
   });
   const bearSource = options.bearSource ?? createWikipediaBearSource();
   const commentStore = options.commentStore ?? new InMemoryCommentStore();
-  const corsAllowedOrigins = options.corsAllowedOrigins ?? defaultCorsOrigins();
+  const corsAllowedOrigins =
+    options.corsAllowedOrigins ?? developmentCorsOrigins;
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -106,11 +104,35 @@ export function buildApp(
       })
     );
 
+    app.withTypeProvider<ZodTypeProvider>().get(
+      '/health/ready',
+      {
+        schema: {
+          tags: ['system'],
+          summary: 'Check API readiness',
+          response: {
+            200: readinessSchema,
+            503: problemDetailsSchema,
+          },
+        },
+      },
+      async (request) => {
+        if (options.database === undefined) {
+          throw new ServiceUnavailableError('The database is not ready.');
+        }
+        try {
+          await options.database.ping();
+        } catch (error) {
+          request.log.error({ err: error }, 'Database readiness check failed');
+          throw new ServiceUnavailableError('The database is not ready.');
+        }
+        return { status: 'ready' as const };
+      }
+    );
+
     registerBearRoutes(app, bearSource);
     registerCommentRoutes(app, bearSource, commentStore);
-    const enableErrorTestRoute =
-      options.enableErrorTestRoute ??
-      process.env.ENABLE_ERROR_TEST_ROUTE === 'true';
+    const enableErrorTestRoute = options.enableErrorTestRoute ?? false;
     if (enableErrorTestRoute) {
       app.get('/api/testing/unexpected-error', async () => {
         throw new Error('Intentional error-handler test.');
@@ -118,6 +140,12 @@ export function buildApp(
     }
     registerErrorHandling(app);
   });
+
+  if (options.database !== undefined) {
+    app.addHook('onClose', async () => {
+      await options.database?.close();
+    });
+  }
 
   return app;
 }

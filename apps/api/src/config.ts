@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+const defaultCorsOrigins = [
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+].join(',');
+
+const booleanFromEnvironment = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
+const environmentSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  HOST: z.string().min(1).default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  DATABASE_URL: z
+    .url()
+    .refine(
+      (url) => url.startsWith('postgresql://') || url.startsWith('postgres://'),
+      'DATABASE_URL must use the postgresql:// or postgres:// protocol.'
+    ),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  DB_CONNECT_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(60_000)
+    .default(2_000),
+  CORS_ALLOWED_ORIGINS: z.string().default(defaultCorsOrigins),
+  ENABLE_ERROR_TEST_ROUTE: booleanFromEnvironment,
+});
+
+export interface AppConfig {
+  readonly nodeEnv: 'development' | 'test' | 'production';
+  readonly host: string;
+  readonly port: number;
+  readonly databaseUrl: string;
+  readonly databasePoolMax: number;
+  readonly databaseConnectTimeoutMs: number;
+  readonly corsAllowedOrigins: readonly string[];
+  readonly enableErrorTestRoute: boolean;
+}
+
+export function loadConfig(environment: NodeJS.ProcessEnv): AppConfig {
+  const parsed = environmentSchema.parse(environment);
+  const corsAllowedOrigins = parsed.CORS_ALLOWED_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== '')
+    .map((origin) => z.url().parse(origin));
+
+  return {
+    nodeEnv: parsed.NODE_ENV,
+    host: parsed.HOST,
+    port: parsed.PORT,
+    databaseUrl: parsed.DATABASE_URL,
+    databasePoolMax: parsed.DB_POOL_MAX,
+    databaseConnectTimeoutMs: parsed.DB_CONNECT_TIMEOUT_MS,
+    corsAllowedOrigins,
+    enableErrorTestRoute: parsed.ENABLE_ERROR_TEST_ROUTE,
+  };
+}

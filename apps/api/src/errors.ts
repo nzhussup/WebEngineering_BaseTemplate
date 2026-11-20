@@ -76,6 +76,18 @@ export class UpstreamError extends HttpError {
   }
 }
 
+export class ServiceUnavailableError extends HttpError {
+  public constructor(message: string) {
+    super(
+      message,
+      503,
+      'urn:problem:service-unavailable',
+      'Service unavailable'
+    );
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
 function requestInstance(requestId: string): string {
   return 'urn:request:' + encodeURIComponent(requestId);
 }
