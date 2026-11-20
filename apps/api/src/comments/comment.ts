@@ -17,12 +17,51 @@ export const commentsSchema = z.array(commentSchema);
 export const commentParamsSchema = z.object({
   commentId: z.string().uuid(),
 });
+export const commentListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().min(1).optional(),
+});
+export const commentPageSchema = z.object({
+  comments: commentsSchema,
+  nextCursor: z.string().nullable(),
+});
 
 export type Comment = z.infer<typeof commentSchema>;
 export type NewComment = z.infer<typeof createCommentSchema>;
+export interface CommentCursor {
+  readonly createdAt: string;
+  readonly id: string;
+}
+export interface CommentPage {
+  readonly comments: readonly Comment[];
+  readonly nextCursor: CommentCursor | null;
+}
+
+const cursorSchema = z.object({
+  createdAt: z.string().datetime(),
+  id: z.string().uuid(),
+});
+
+export function encodeCommentCursor(cursor: CommentCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+export function decodeCommentCursor(value: string): CommentCursor | undefined {
+  try {
+    return cursorSchema.parse(
+      JSON.parse(Buffer.from(value, 'base64url').toString('utf8'))
+    );
+  } catch {
+    return undefined;
+  }
+}
 
 export interface CommentRepository {
-  list: (bearId: string) => Promise<readonly Comment[]>;
+  list: (
+    bearId: string,
+    limit: number,
+    cursor?: CommentCursor
+  ) => Promise<CommentPage>;
   listForBears: (bearIds: readonly string[]) => Promise<readonly Comment[]>;
   create: (bearId: string, input: NewComment) => Promise<Comment>;
   delete: (id: string) => Promise<boolean>;
@@ -31,10 +70,35 @@ export interface CommentRepository {
 export class InMemoryCommentRepository implements CommentRepository {
   private readonly comments = new Map<string, Comment>();
 
-  public async list(bearId: string): Promise<readonly Comment[]> {
-    return [...this.comments.values()].filter(
-      (comment) => comment.bearId === bearId
-    );
+  public async list(
+    bearId: string,
+    limit: number,
+    cursor?: CommentCursor
+  ): Promise<CommentPage> {
+    const ordered = [...this.comments.values()]
+      .filter((comment) => comment.bearId === bearId)
+      .sort((left, right) =>
+        right.createdAt === left.createdAt
+          ? right.id.localeCompare(left.id)
+          : right.createdAt.localeCompare(left.createdAt)
+      )
+      .filter(
+        (comment) =>
+          cursor === undefined ||
+          comment.createdAt < cursor.createdAt ||
+          (comment.createdAt === cursor.createdAt && comment.id < cursor.id)
+      );
+    const page = ordered.slice(0, limit + 1);
+    const hasNextPage = page.length > limit;
+    const selected = page.slice(0, limit);
+    const last = selected.at(-1);
+    return {
+      comments: selected,
+      nextCursor:
+        hasNextPage && last !== undefined
+          ? { createdAt: last.createdAt, id: last.id }
+          : null,
+    };
   }
 
   public async listForBears(

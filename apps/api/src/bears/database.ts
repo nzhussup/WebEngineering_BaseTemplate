@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, ilike } from 'drizzle-orm';
 import type { AppDatabase } from '../database.js';
 import { bears } from '../db/schema.js';
 import type { Bear, BearRepository } from './bear.js';
@@ -14,11 +14,13 @@ const bearColumns = {
 export class DrizzleBearRepository implements BearRepository {
   public constructor(private readonly database: AppDatabase) {}
 
-  public async getBears(): Promise<readonly Bear[]> {
-    return await this.database
-      .select(bearColumns)
-      .from(bears)
-      .orderBy(bears.name);
+  public async getBears(query?: string): Promise<readonly Bear[]> {
+    const statement = this.database.select(bearColumns).from(bears);
+    return query === undefined || query === ''
+      ? await statement.orderBy(bears.name)
+      : await statement
+          .where(ilike(bears.name, '%' + query + '%'))
+          .orderBy(bears.name);
   }
 
   public async getBear(id: string): Promise<Bear | undefined> {

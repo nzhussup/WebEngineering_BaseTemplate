@@ -1,7 +1,13 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../database.js';
 import { comments } from '../db/schema.js';
-import type { Comment, CommentRepository, NewComment } from './comment.js';
+import type {
+  Comment,
+  CommentCursor,
+  CommentPage,
+  CommentRepository,
+  NewComment,
+} from './comment.js';
 
 function toComment(row: typeof comments.$inferSelect): Comment {
   return {
@@ -16,13 +22,36 @@ function toComment(row: typeof comments.$inferSelect): Comment {
 export class DrizzleCommentRepository implements CommentRepository {
   public constructor(private readonly database: AppDatabase) {}
 
-  public async list(bearId: string): Promise<readonly Comment[]> {
+  public async list(
+    bearId: string,
+    limit: number,
+    cursor?: CommentCursor
+  ): Promise<CommentPage> {
+    const cursorDate =
+      cursor === undefined ? undefined : new Date(cursor.createdAt);
     const rows = await this.database
       .select()
       .from(comments)
-      .where(eq(comments.bearId, bearId))
-      .orderBy(asc(comments.createdAt));
-    return rows.map(toComment);
+      .where(
+        cursor === undefined || cursorDate === undefined
+          ? eq(comments.bearId, bearId)
+          : and(
+              eq(comments.bearId, bearId),
+              sql`(${comments.createdAt}, ${comments.id}) < (${cursorDate}, ${cursor.id})`
+            )
+      )
+      .orderBy(desc(comments.createdAt), desc(comments.id))
+      .limit(limit + 1);
+    const hasNextPage = rows.length > limit;
+    const selected = rows.slice(0, limit).map(toComment);
+    const last = selected.at(-1);
+    return {
+      comments: selected,
+      nextCursor:
+        hasNextPage && last !== undefined
+          ? { createdAt: last.createdAt, id: last.id }
+          : null,
+    };
   }
 
   public async listForBears(

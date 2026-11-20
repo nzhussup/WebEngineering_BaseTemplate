@@ -395,6 +395,34 @@ Make `GET /api/bears/:id/comments` cursor-paginated (`limit`, `cursor` based on 
 
 **Theory question:** Why does offset pagination get slower and skip or repeat rows, and how does a cursor avoid that? What is a B-tree index, why does the column order in a composite index matter, and why may PostgreSQL ignore an index on a small table?
 
+##### Task 4 measurement
+
+`npm run db:seed:benchmark` generated 100,000 comments. `npm run db:benchmark` selected a cursor in the middle of that data and ran the same 20-row cursor query before and after creating the `(bear_id, created_at, id)` B-tree index. Results from PostgreSQL 18 on 20 November 2026:
+
+Without the composite index:
+
+```text
+Limit (actual time=0.037..0.040 rows=20 loops=1)
+  -> Incremental Sort (actual time=0.036..0.037 rows=20 loops=1)
+       Sort Key: created_at DESC, id DESC
+       -> Index Scan Backward using comments_created_at_idx
+            Filter: bear_id = 'a-melanoleuca' AND (created_at, id) < cursor
+Planning Time: 0.231 ms
+Execution Time: 0.073 ms
+```
+
+With the composite index:
+
+```text
+Limit (actual time=0.018..0.026 rows=20 loops=1)
+  -> Index Scan Backward using comments_bear_created_id_idx
+       Index Cond: bear_id = 'a-melanoleuca' AND (created_at, id) < cursor
+Planning Time: 0.170 ms
+Execution Time: 0.038 ms
+```
+
+The execution time fell from `0.073 ms` to `0.038 ms`, about 1.9 times faster. Without the composite index PostgreSQL used the general creation-time index and still filtered by bear and incrementally sorted equal timestamps. With the composite index, the full filter and order were satisfied directly by one backward index scan. Exact timings depend on hardware and cache state.
+
 #### Task 5: Transactions and the lost update
 
 Add a report feature: `POST /api/comments/:id/report` increments `report_count` on the comment, and at three reports the comment is hidden (`hidden_at`). First implement it naively (read, increment in TypeScript, write) and write a script that sends 50 concurrent reports for one comment; observe the final count. Then fix it inside a transaction with a row lock (`SELECT ... FOR UPDATE`) or an atomic `UPDATE ... SET report_count = report_count + 1 ... RETURNING`, and run the script again. The transaction boundary belongs in the service, not in the repository.

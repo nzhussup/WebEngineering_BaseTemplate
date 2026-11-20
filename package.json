@@ -18,6 +18,8 @@
     "check": "npm run lint && npm run format:check && npm run build",
     "db:migrate": "npm run db:migrate --workspace @playground/api",
     "db:seed": "npm run db:seed --workspace @playground/api",
+    "db:seed:benchmark": "npm run db:seed:benchmark --workspace @playground/api",
+    "db:benchmark": "npm run db:benchmark --workspace @playground/api",
     "prepare": "husky",
     "lint:staged": "lint-staged"
   },

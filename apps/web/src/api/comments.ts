@@ -9,6 +9,11 @@ export interface Comment {
   readonly createdAt: string;
 }
 
+export interface CommentPage {
+  readonly comments: readonly Comment[];
+  readonly nextCursor: string | null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -24,16 +29,34 @@ function isComment(value: unknown): value is Comment {
   );
 }
 
+function isCommentPage(value: unknown): value is CommentPage {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.comments) &&
+    value.comments.every(isComment) &&
+    (typeof value.nextCursor === 'string' || value.nextCursor === null)
+  );
+}
+
 export async function fetchComments(
   bearId: string,
-  signal: AbortSignal
-): Promise<readonly Comment[]> {
+  signal: AbortSignal,
+  limit = 20,
+  cursor?: string
+): Promise<CommentPage> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor !== undefined) query.set('cursor', cursor);
   const response = await fetch(
-    apiUrl('/api/bears/' + encodeURIComponent(bearId) + '/comments'),
+    apiUrl(
+      '/api/bears/' +
+        encodeURIComponent(bearId) +
+        '/comments?' +
+        query.toString()
+    ),
     { headers: { accept: 'application/json' }, signal }
   );
   const data = await readJsonResponse(response);
-  if (!Array.isArray(data) || !data.every(isComment)) {
+  if (!isCommentPage(data)) {
     throw new Error('The comments API returned invalid data.');
   }
   return data;

@@ -3,12 +3,19 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { BearRepository } from '../bears/bear.js';
 import { bearParamsSchema } from '../bears/bear.js';
-import { NotFoundError, problemDetailsSchema } from '../errors.js';
 import {
+  NotFoundError,
+  problemDetailsSchema,
+  ValidationError,
+} from '../errors.js';
+import {
+  commentListQuerySchema,
+  commentPageSchema,
   commentParamsSchema,
   commentSchema,
-  commentsSchema,
   createCommentSchema,
+  decodeCommentCursor,
+  encodeCommentCursor,
   type CommentRepository,
 } from './comment.js';
 
@@ -30,8 +37,9 @@ export function registerCommentRoutes(
         tags: ['comments'],
         summary: "List a bear's comments",
         params: bearParamsSchema,
+        querystring: commentListQuerySchema,
         response: {
-          200: commentsSchema,
+          200: commentPageSchema,
           400: problemDetailsSchema,
           404: problemDetailsSchema,
           500: problemDetailsSchema,
@@ -44,7 +52,27 @@ export function registerCommentRoutes(
       if (!(await bearExists(bears, request.params.id))) {
         throw new NotFoundError('Bear not found.');
       }
-      return [...(await comments.list(request.params.id))];
+      const cursor =
+        request.query.cursor === undefined
+          ? undefined
+          : decodeCommentCursor(request.query.cursor);
+      if (request.query.cursor !== undefined && cursor === undefined) {
+        throw new ValidationError('The comment cursor is invalid.', [
+          { path: 'cursor', message: 'Use a cursor returned by this API.' },
+        ]);
+      }
+      const page = await comments.list(
+        request.params.id,
+        request.query.limit,
+        cursor
+      );
+      return {
+        comments: [...page.comments],
+        nextCursor:
+          page.nextCursor === null
+            ? null
+            : encodeCommentCursor(page.nextCursor),
+      };
     }
   );
 

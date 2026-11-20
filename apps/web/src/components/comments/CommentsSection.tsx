@@ -131,7 +131,9 @@ function CommentForm({
 export function CommentsSection({ bearId, query }: Props): ReactElement {
   const [visible, setVisible] = useState(false);
   const [comments, setComments] = useState<readonly Comment[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
 
@@ -140,8 +142,9 @@ export function CommentsSection({ bearId, query }: Props): ReactElement {
     setLoading(true);
     setError('');
     fetchComments(bearId, controller.signal)
-      .then((loaded) => {
-        setComments(loaded);
+      .then((page) => {
+        setComments(page.comments);
+        setNextCursor(page.nextCursor);
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
@@ -160,7 +163,7 @@ export function CommentsSection({ bearId, query }: Props): ReactElement {
   async function add(author: string, text: string): Promise<boolean> {
     try {
       const comment = await createComment(bearId, author, text);
-      setComments((previous) => [...previous, comment]);
+      setComments((previous) => [comment, ...previous]);
       setError('');
       return true;
     } catch (reason) {
@@ -168,6 +171,30 @@ export function CommentsSection({ bearId, query }: Props): ReactElement {
         reason instanceof Error ? reason.message : 'Could not add the comment.'
       );
       return false;
+    }
+  }
+
+  async function loadMore(): Promise<void> {
+    if (nextCursor === null || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await fetchComments(
+        bearId,
+        new AbortController().signal,
+        20,
+        nextCursor
+      );
+      setComments((previous) => [...previous, ...page.comments]);
+      setNextCursor(page.nextCursor);
+      setError('');
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Could not load more comments.'
+      );
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -226,6 +253,17 @@ export function CommentsSection({ bearId, query }: Props): ReactElement {
           <p>No comments yet.</p>
         )}
         <CommentList comments={comments} query={query} onDelete={remove} />
+        {nextCursor !== null && error === '' && (
+          <button
+            type="button"
+            disabled={loadingMore}
+            onClick={() => {
+              void loadMore();
+            }}
+          >
+            {loadingMore ? 'Loading...' : 'Load more comments'}
+          </button>
+        )}
       </div>
     </section>
   );

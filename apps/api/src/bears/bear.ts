@@ -10,15 +10,18 @@ export const bearSchema = z
   })
   .strict();
 
-export const bearsSchema = z.array(bearSchema).min(1);
+export const bearsSchema = z.array(bearSchema);
 export const bearParamsSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+});
+export const bearListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
 });
 
 export type Bear = z.infer<typeof bearSchema>;
 
 export interface BearRepository {
-  getBears: () => Promise<readonly Bear[]>;
+  getBears: (query?: string) => Promise<readonly Bear[]>;
   getBear: (id: string) => Promise<Bear | undefined>;
 }
 

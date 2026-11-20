@@ -14,11 +14,18 @@ const brownBear = {
   imageUrl: null,
   range: 'Northern North America, Europe, and Asia',
 };
+const polarBear = {
+  id: 'u-maritimus',
+  name: 'Polar bear',
+  binomial: 'U. maritimus',
+  imageUrl: null,
+  range: 'Arctic',
+};
 
 void test('routes work with in-memory repositories and no database', async () => {
   const comments = new InMemoryCommentRepository();
   const app = buildApp({
-    bearRepository: new InMemoryBearRepository([brownBear]),
+    bearRepository: new InMemoryBearRepository([brownBear, polarBear]),
     commentRepository: comments,
     logger: false,
   });
@@ -31,26 +38,68 @@ void test('routes work with in-memory repositories and no database', async () =>
   assert.equal(createdResponse.statusCode, 201);
   const created = commentSchema.parse(createdResponse.json());
   assert.equal(createdResponse.headers.location, '/api/comments/' + created.id);
+  const second = await comments.create('u-arctos', {
+    author: 'Grace',
+    text: 'Another comment.',
+  });
 
   const listedResponse = await app.inject({
     method: 'GET',
-    url: '/api/bears/u-arctos/comments',
+    url: '/api/bears/u-arctos/comments?limit=1',
   });
   assert.equal(listedResponse.statusCode, 200);
-  assert.deepEqual(listedResponse.json(), [created]);
-  assert.deepEqual(await comments.listForBears(['u-arctos']), [created]);
+  const firstPage = listedResponse.json<{
+    comments: unknown[];
+    nextCursor: string | null;
+  }>();
+  assert.equal(firstPage.comments.length, 1);
+  assert.equal(typeof firstPage.nextCursor, 'string');
+  const secondPageResponse = await app.inject({
+    method: 'GET',
+    url:
+      '/api/bears/u-arctos/comments?limit=1&cursor=' +
+      encodeURIComponent(firstPage.nextCursor ?? ''),
+  });
+  const secondPage = secondPageResponse.json<{
+    comments: unknown[];
+    nextCursor: string | null;
+  }>();
+  assert.equal(secondPage.comments.length, 1);
+  assert.equal(secondPage.nextCursor, null);
+  assert.deepEqual(
+    new Set(
+      [...firstPage.comments, ...secondPage.comments]
+        .map((value) => commentSchema.parse(value))
+        .map((comment) => comment.id)
+    ),
+    new Set([created.id, second.id])
+  );
+  assert.equal((await comments.listForBears(['u-arctos'])).length, 2);
+
+  const filteredBears = await app.inject({
+    method: 'GET',
+    url: '/api/bears?q=polar',
+  });
+  assert.deepEqual(filteredBears.json(), [polarBear]);
+
+  const invalidCursor = await app.inject({
+    method: 'GET',
+    url: '/api/bears/u-arctos/comments?cursor=invalid',
+  });
+  assert.equal(invalidCursor.statusCode, 400);
 
   const deletedResponse = await app.inject({
     method: 'DELETE',
     url: '/api/comments/' + created.id,
   });
   assert.equal(deletedResponse.statusCode, 204);
+  await comments.delete(second.id);
 
   const emptyResponse = await app.inject({
     method: 'GET',
     url: '/api/bears/u-arctos/comments',
   });
-  assert.deepEqual(emptyResponse.json(), []);
+  assert.deepEqual(emptyResponse.json(), { comments: [], nextCursor: null });
 
   await app.close();
 });

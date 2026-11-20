@@ -25,3 +25,13 @@ A repository hides how data is stored. Routes call methods such as `getBear`, `l
 The cost is extra interfaces, classes, and mapping between database rows and API objects. A repository can also hide useful database features if its methods are too general.
 
 The **N+1 problem** happens if we load all bears with one query and then run one comments query for every bear. Eight bears would cause nine queries. More bears produce more queries and more database round trips. `listForBears` accepts all bear IDs and the Drizzle repository uses one `WHERE bear_id IN (...)` query, so loading bears and their comments takes two queries instead of N+1.
+
+## Task 4: Pagination, filtering and an index
+
+Offset pagination must scan and discard earlier rows, so large offsets get slower. It also uses row positions. If a new comment is inserted or one is deleted between requests, rows shift and a client can skip or receive a comment twice.
+
+A cursor remembers the last `(created_at, id)` pair. The next query asks for rows after that exact pair. The UUID breaks ties when comments have the same time. Inserts before the cursor do not move it, so pages stay stable.
+
+A **B-tree index** stores sorted values and lets PostgreSQL find a range without scanning the whole table. Column order matters: `(bear_id, created_at, id)` first selects one bear, then follows comments in time and ID order. A different first column may not support this query efficiently.
+
+On a small table, reading all rows can be cheaper than opening and following an index. PostgreSQL estimates both costs and may correctly choose a sequential scan even when an index exists.

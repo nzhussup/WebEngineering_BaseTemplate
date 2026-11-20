@@ -31,5 +31,10 @@ export const comments = pgTable(
   (table) => [
     index('comments_bear_id_idx').on(table.bearId),
     index('comments_created_at_idx').on(table.createdAt),
+    index('comments_bear_created_id_idx').on(
+      table.bearId,
+      table.createdAt,
+      table.id
+    ),
   ]
 );

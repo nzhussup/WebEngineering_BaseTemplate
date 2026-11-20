@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { NotFoundError, problemDetailsSchema } from '../errors.js';
 import {
   bearParamsSchema,
+  bearListQuerySchema,
   bearSchema,
   bearsSchema,
   type BearRepository,
@@ -20,6 +21,7 @@ export function registerBearRoutes(
       schema: {
         tags: ['bears'],
         summary: 'List all bears',
+        querystring: bearListQuerySchema,
         response: {
           200: bearsSchema,
           500: problemDetailsSchema,
@@ -28,7 +30,7 @@ export function registerBearRoutes(
         },
       },
     },
-    async () => [...(await bears.getBears())]
+    async (request) => [...(await bears.getBears(request.query.q))]
   );
 
   typedApp.get(

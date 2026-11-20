@@ -26,9 +26,15 @@ async function request(path: string, signal: AbortSignal): Promise<unknown> {
 }
 
 export async function fetchBears(
-  signal: AbortSignal
+  signal: AbortSignal,
+  query?: string
 ): Promise<readonly Bear[]> {
-  const data = await request('/api/bears', signal);
+  const params = new URLSearchParams();
+  if (query !== undefined && query.trim() !== '') {
+    params.set('q', query.trim());
+  }
+  const suffix = params.size === 0 ? '' : '?' + params.toString();
+  const data = await request('/api/bears' + suffix, signal);
   if (!Array.isArray(data) || !data.every(isBear)) {
     throw new Error('The bear API returned invalid data.');
   }
