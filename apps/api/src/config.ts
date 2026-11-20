@@ -33,6 +33,13 @@ const environmentSchema = z.object({
     .default(2_000),
   CORS_ALLOWED_ORIGINS: z.string().default(defaultCorsOrigins),
   ENABLE_ERROR_TEST_ROUTE: booleanFromEnvironment,
+  WIKIPEDIA_API_URL: z.url().default('https://en.wikipedia.org/w/api.php'),
+  WIKIMEDIA_USER_AGENT: z
+    .string()
+    .min(1)
+    .default(
+      'WebEngineeringPlayground/1.0 (educational BFF; https://github.com/nzhussup)'
+    ),
 });
 
 export interface AppConfig {
@@ -44,6 +51,8 @@ export interface AppConfig {
   readonly databaseConnectTimeoutMs: number;
   readonly corsAllowedOrigins: readonly string[];
   readonly enableErrorTestRoute: boolean;
+  readonly wikipediaApiUrl: string;
+  readonly wikimediaUserAgent: string;
 }
 
 export function loadConfig(environment: NodeJS.ProcessEnv): AppConfig {
@@ -62,5 +71,7 @@ export function loadConfig(environment: NodeJS.ProcessEnv): AppConfig {
     databaseConnectTimeoutMs: parsed.DB_CONNECT_TIMEOUT_MS,
     corsAllowedOrigins,
     enableErrorTestRoute: parsed.ENABLE_ERROR_TEST_ROUTE,
+    wikipediaApiUrl: parsed.WIKIPEDIA_API_URL,
+    wikimediaUserAgent: parsed.WIKIMEDIA_USER_AGENT,
   };
 }

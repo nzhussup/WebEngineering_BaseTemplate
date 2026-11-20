@@ -8,7 +8,10 @@ module.exports = {
     'prettier',
   ],
   parserOptions: {
-    project: ['./apps/web/tsconfig.eslint.json', './apps/api/tsconfig.json'],
+    project: [
+      './apps/web/tsconfig.eslint.json',
+      './apps/api/tsconfig.eslint.json',
+    ],
     tsconfigRootDir: __dirname,
   },
   ignorePatterns: ['**/dist/', 'node_modules/'],

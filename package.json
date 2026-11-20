@@ -15,6 +15,8 @@
     "format": "prettier --write \"apps/**/*.{js,jsx,ts,tsx,json}\" \"*.{js,json,yaml}\" \".github/**/*.yml\"",
     "format:check": "prettier --check \"apps/**/*.{js,jsx,ts,tsx,json}\" \"*.{js,json,yaml}\" \".github/**/*.yml\"",
     "check": "npm run lint && npm run format:check && npm run build",
+    "db:migrate": "npm run db:migrate --workspace @playground/api",
+    "db:seed": "npm run db:seed --workspace @playground/api",
     "prepare": "husky",
     "lint:staged": "lint-staged"
   },
@@ -39,7 +41,7 @@
     "husky": "9.1.7",
     "lint-staged": "17.6.0",
     "prettier": "3.9.9",
-    "tsx": "4.20.6",
+    "tsx": "4.23.15",
     "typescript": "5.3.3",
     "vite": "8.3.1"
   },

@@ -11,8 +11,8 @@ import {
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { BearSource } from './bears/bear.js';
+import { createDatabaseBearSource } from './bears/database.js';
 import { registerBearRoutes } from './bears/routes.js';
-import { createWikipediaBearSource } from './bears/wikipedia.js';
 import { InMemoryCommentStore, type CommentStore } from './comments/comment.js';
 import { registerCommentRoutes } from './comments/routes.js';
 import type { Database } from './database.js';
@@ -49,7 +49,14 @@ export function buildApp(
     logger: true,
     requestIdHeader: 'x-request-id',
   });
-  const bearSource = options.bearSource ?? createWikipediaBearSource();
+  const bearSource =
+    options.bearSource ??
+    (options.database === undefined
+      ? undefined
+      : createDatabaseBearSource(options.database.orm));
+  if (bearSource === undefined) {
+    throw new Error('A database or bear source is required.');
+  }
   const commentStore = options.commentStore ?? new InMemoryCommentStore();
   const corsAllowedOrigins =
     options.corsAllowedOrigins ?? developmentCorsOrigins;

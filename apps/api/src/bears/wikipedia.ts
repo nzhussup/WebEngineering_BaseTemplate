@@ -37,13 +37,9 @@ interface WikipediaOptions {
 export function createWikipediaBearSource(
   options: WikipediaOptions = {}
 ): BearSource {
-  const apiUrl =
-    options.apiUrl ??
-    process.env.WIKIPEDIA_API_URL ??
-    'https://en.wikipedia.org/w/api.php';
+  const apiUrl = options.apiUrl ?? 'https://en.wikipedia.org/w/api.php';
   const userAgent =
     options.userAgent ??
-    process.env.WIKIMEDIA_USER_AGENT ??
     'WebEngineeringPlayground/1.0 (educational BFF; https://github.com/nzhussup)';
   const timeoutMs = options.timeoutMs ?? 10_000;
   const fetchImpl = options.fetchImpl ?? fetch;

@@ -9,3 +9,11 @@
 A readiness check should contain only required dependencies. If it checks optional or slow services, one small failure can remove a healthy API from service and cause a bigger outage.
 
 A connection pool reuses database connections. Opening a connection for every HTTP request is slow and can overload PostgreSQL. Pool size is limited by the database connection limit, the number of API instances, and how many concurrent queries the application needs. Our default maximum is 10 connections per API instance.
+
+## Task 2: Model bears and comments
+
+Migrations are versioned SQL files. They make the same database change in development, testing, and production. Creating tables in application startup code hides the database history and can cause multiple API instances to change the schema at the same time.
+
+**Forward-only** means an applied migration is not edited. If it has a mistake, we add a new migration that fixes it. When two branches both create migration `0003`, their order and starting schema are unclear after merging. One branch must regenerate or rename its migration so the history stays linear.
+
+A **natural key** already has meaning in the data. The bear slug is stable and readable, so it works as the bear ID. A **surrogate key** is generated only as an identifier. Comments use UUIDs because their text and author are not unique or stable. Surrogate keys are better when no reliable natural key exists or when the real value may change.
