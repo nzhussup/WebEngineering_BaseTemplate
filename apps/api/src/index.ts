@@ -12,6 +12,7 @@ const app = buildApp({
   database,
   corsAllowedOrigins: config.corsAllowedOrigins,
   enableErrorTestRoute: config.enableErrorTestRoute,
+  reportImplementation: config.reportImplementation,
 });
 
 try {

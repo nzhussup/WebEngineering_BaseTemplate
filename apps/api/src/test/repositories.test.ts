@@ -76,6 +76,23 @@ void test('routes work with in-memory repositories and no database', async () =>
   );
   assert.equal((await comments.listForBears(['u-arctos'])).length, 2);
 
+  for (const expectedCount of [1, 2, 3]) {
+    const reportResponse = await app.inject({
+      method: 'POST',
+      url: '/api/comments/' + created.id + '/report',
+    });
+    assert.equal(reportResponse.statusCode, 200);
+    assert.deepEqual(reportResponse.json(), {
+      reportCount: expectedCount,
+      hidden: expectedCount >= 3,
+    });
+  }
+  const visibleAfterReports = await comments.list('u-arctos', 20);
+  assert.deepEqual(
+    visibleAfterReports.comments.map((comment) => comment.id),
+    [second.id]
+  );
+
   const filteredBears = await app.inject({
     method: 'GET',
     url: '/api/bears?q=polar',

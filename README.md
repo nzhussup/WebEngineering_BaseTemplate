@@ -431,6 +431,22 @@ Add a report feature: `POST /api/comments/:id/report` increments `report_count` 
 
 **Theory question:** Explain ACID and the lost-update anomaly. What does PostgreSQL's default isolation level (read committed) guarantee, and what not? Compare pessimistic locking, atomic updates and optimistic concurrency with a version column.
 
+##### Task 5 concurrency result
+
+`npm run db:report-race` creates a temporary comment, sends 50 report requests concurrently, reads the stored count directly from PostgreSQL, and removes the test comment. Both runs used the same script and API endpoint.
+
+```text
+REPORT_IMPLEMENTATION=naive
+Sent 50 concurrent reports.
+Final stored report_count: 11.
+
+REPORT_IMPLEMENTATION=safe
+Sent 50 concurrent reports.
+Final stored report_count: 50.
+```
+
+The naive service performs read, increment, and write as separate operations. Several requests read the same value and overwrite each other's increments. The safe service starts a transaction and the repository executes `SELECT ... FOR UPDATE`. PostgreSQL lets only one transaction hold that row lock, so every request reads the result of the previous increment. The transaction is started by the service because the service defines the complete business operation; repository methods only perform storage operations.
+
 ## 6. Authentication, Authorisation and Web Security
 
 Anyone can post and delete comments. In this playground the API gets users, a login, authorisation rules and the hardening every public API needs. Libraries for the examples: `argon2`, `@fastify/cookie`, `@fastify/session` (or a JWT library if you argue for it), `@fastify/helmet`, `@fastify/rate-limit`.

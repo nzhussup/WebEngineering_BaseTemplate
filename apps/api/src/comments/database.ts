@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../database.js';
 import { comments } from '../db/schema.js';
 import type {
@@ -8,6 +8,7 @@ import type {
   CommentRepository,
   NewComment,
 } from './comment.js';
+import type { CommentReportState } from './report.js';
 
 function toComment(row: typeof comments.$inferSelect): Comment {
   return {
@@ -34,9 +35,10 @@ export class DrizzleCommentRepository implements CommentRepository {
       .from(comments)
       .where(
         cursor === undefined || cursorDate === undefined
-          ? eq(comments.bearId, bearId)
+          ? and(eq(comments.bearId, bearId), isNull(comments.hiddenAt))
           : and(
               eq(comments.bearId, bearId),
+              isNull(comments.hiddenAt),
               sql`(${comments.createdAt}, ${comments.id}) < (${cursorDate}, ${cursor.id})`
             )
       )
@@ -61,7 +63,9 @@ export class DrizzleCommentRepository implements CommentRepository {
     const rows = await this.database
       .select()
       .from(comments)
-      .where(inArray(comments.bearId, [...bearIds]))
+      .where(
+        and(inArray(comments.bearId, [...bearIds]), isNull(comments.hiddenAt))
+      )
       .orderBy(asc(comments.createdAt));
     return rows.map(toComment);
   }
@@ -83,5 +87,31 @@ export class DrizzleCommentRepository implements CommentRepository {
       .where(eq(comments.id, id))
       .returning({ id: comments.id });
     return deleted.length !== 0;
+  }
+
+  public async getReportState(
+    id: string
+  ): Promise<CommentReportState | undefined> {
+    const [state] = await this.database
+      .select({
+        id: comments.id,
+        reportCount: comments.reportCount,
+        hiddenAt: comments.hiddenAt,
+      })
+      .from(comments)
+      .where(eq(comments.id, id))
+      .limit(1);
+    return state;
+  }
+
+  public async updateReportState(
+    id: string,
+    reportCount: number,
+    hiddenAt: Date | null
+  ): Promise<void> {
+    await this.database
+      .update(comments)
+      .set({ reportCount, hiddenAt })
+      .where(eq(comments.id, id));
   }
 }

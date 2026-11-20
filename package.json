@@ -20,6 +20,7 @@
     "db:seed": "npm run db:seed --workspace @playground/api",
     "db:seed:benchmark": "npm run db:seed:benchmark --workspace @playground/api",
     "db:benchmark": "npm run db:benchmark --workspace @playground/api",
+    "db:report-race": "npm run db:report-race --workspace @playground/api",
     "prepare": "husky",
     "lint:staged": "lint-staged"
   },

@@ -15,6 +15,16 @@ import { DrizzleBearRepository } from './bears/database.js';
 import { registerBearRoutes } from './bears/routes.js';
 import type { CommentRepository } from './comments/comment.js';
 import { DrizzleCommentRepository } from './comments/database.js';
+import {
+  createDrizzleTransactionManager,
+  DrizzleCommentReportRepository,
+} from './comments/report-database.js';
+import {
+  createInMemoryTransactionManager,
+  NaiveCommentReportService,
+  TransactionalCommentReportService,
+  type CommentReportService,
+} from './comments/report.js';
 import { registerCommentRoutes } from './comments/routes.js';
 import type { Database } from './database.js';
 import {
@@ -45,6 +55,8 @@ export function buildApp(
     corsAllowedOrigins?: readonly string[];
     database?: Database;
     logger?: boolean;
+    reportImplementation?: 'naive' | 'safe';
+    reportService?: CommentReportService;
   } = {}
 ): FastifyInstance {
   const app = Fastify({
@@ -64,6 +76,19 @@ export function buildApp(
   if (bearRepository === undefined || commentRepository === undefined) {
     throw new Error('A database or both repositories are required.');
   }
+  const reportService =
+    options.reportService ??
+    (options.reportImplementation === 'naive'
+      ? new NaiveCommentReportService(
+          options.database === undefined
+            ? commentRepository
+            : new DrizzleCommentReportRepository(options.database.orm)
+        )
+      : new TransactionalCommentReportService(
+          options.database === undefined
+            ? createInMemoryTransactionManager(commentRepository)
+            : createDrizzleTransactionManager(options.database.orm)
+        ));
   const corsAllowedOrigins =
     options.corsAllowedOrigins ?? developmentCorsOrigins;
 
@@ -144,7 +169,12 @@ export function buildApp(
     );
 
     registerBearRoutes(app, bearRepository);
-    registerCommentRoutes(app, bearRepository, commentRepository);
+    registerCommentRoutes(
+      app,
+      bearRepository,
+      commentRepository,
+      reportService
+    );
     const enableErrorTestRoute = options.enableErrorTestRoute ?? false;
     if (enableErrorTestRoute) {
       app.get('/api/testing/unexpected-error', async () => {

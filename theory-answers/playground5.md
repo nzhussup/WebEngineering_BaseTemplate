@@ -35,3 +35,18 @@ A cursor remembers the last `(created_at, id)` pair. The next query asks for row
 A **B-tree index** stores sorted values and lets PostgreSQL find a range without scanning the whole table. Column order matters: `(bear_id, created_at, id)` first selects one bear, then follows comments in time and ID order. A different first column may not support this query efficiently.
 
 On a small table, reading all rows can be cheaper than opening and following an index. PostgreSQL estimates both costs and may correctly choose a sequential scan even when an index exists.
+
+## Task 5: Transactions and the lost update
+
+**ACID** means:
+
+- **Atomicity:** a transaction fully succeeds or fully rolls back.
+- **Consistency:** database constraints remain valid.
+- **Isolation:** concurrent transactions do not see unfinished changes as if they were committed.
+- **Durability:** committed changes survive a crash.
+
+A **lost update** happens when two requests read the same count, both calculate `count + 1`, and both store the same result. One increment overwrites the other. In our test, the naive version stored 11 after 50 requests.
+
+PostgreSQL's default **read committed** isolation prevents dirty reads. Each statement sees data committed before that statement starts. It does not keep one fixed snapshot for the whole transaction and does not automatically prevent a read–modify–write lost update.
+
+**Pessimistic locking** uses `FOR UPDATE` and makes other writers wait. It is clear and safe but long transactions reduce concurrency and can deadlock. **Atomic updates** such as `SET count = count + 1` are shorter and ideal for simple counters. **Optimistic concurrency** stores a version and updates only if the version is unchanged; conflicts retry or fail. It avoids waiting when conflicts are rare but needs retry logic.

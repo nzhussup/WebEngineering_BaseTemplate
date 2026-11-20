@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import type { CommentReportRepository, CommentReportState } from './report.js';
 
 export const createCommentSchema = z
   .object({
@@ -56,7 +57,7 @@ export function decodeCommentCursor(value: string): CommentCursor | undefined {
   }
 }
 
-export interface CommentRepository {
+export interface CommentRepository extends CommentReportRepository {
   list: (
     bearId: string,
     limit: number,
@@ -69,6 +70,7 @@ export interface CommentRepository {
 
 export class InMemoryCommentRepository implements CommentRepository {
   private readonly comments = new Map<string, Comment>();
+  private readonly reportStates = new Map<string, CommentReportState>();
 
   public async list(
     bearId: string,
@@ -76,7 +78,11 @@ export class InMemoryCommentRepository implements CommentRepository {
     cursor?: CommentCursor
   ): Promise<CommentPage> {
     const ordered = [...this.comments.values()]
-      .filter((comment) => comment.bearId === bearId)
+      .filter(
+        (comment) =>
+          comment.bearId === bearId &&
+          this.reportStates.get(comment.id)?.hiddenAt === null
+      )
       .sort((left, right) =>
         right.createdAt === left.createdAt
           ? right.id.localeCompare(left.id)
@@ -105,8 +111,10 @@ export class InMemoryCommentRepository implements CommentRepository {
     bearIds: readonly string[]
   ): Promise<readonly Comment[]> {
     const selectedBearIds = new Set(bearIds);
-    return [...this.comments.values()].filter((comment) =>
-      selectedBearIds.has(comment.bearId)
+    return [...this.comments.values()].filter(
+      (comment) =>
+        selectedBearIds.has(comment.bearId) &&
+        this.reportStates.get(comment.id)?.hiddenAt === null
     );
   }
 
@@ -119,10 +127,31 @@ export class InMemoryCommentRepository implements CommentRepository {
       createdAt: new Date().toISOString(),
     });
     this.comments.set(comment.id, comment);
+    this.reportStates.set(comment.id, {
+      id: comment.id,
+      reportCount: 0,
+      hiddenAt: null,
+    });
     return comment;
   }
 
   public async delete(id: string): Promise<boolean> {
+    this.reportStates.delete(id);
     return this.comments.delete(id);
+  }
+
+  public async getReportState(
+    id: string
+  ): Promise<CommentReportState | undefined> {
+    return this.reportStates.get(id);
+  }
+
+  public async updateReportState(
+    id: string,
+    reportCount: number,
+    hiddenAt: Date | null
+  ): Promise<void> {
+    if (!this.reportStates.has(id)) return;
+    this.reportStates.set(id, { id, reportCount, hiddenAt });
   }
 }

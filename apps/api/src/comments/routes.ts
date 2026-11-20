@@ -18,6 +18,10 @@ import {
   encodeCommentCursor,
   type CommentRepository,
 } from './comment.js';
+import {
+  commentReportResultSchema,
+  type CommentReportService,
+} from './report.js';
 
 async function bearExists(bears: BearRepository, id: string): Promise<boolean> {
   return (await bears.getBear(id)) !== undefined;
@@ -26,7 +30,8 @@ async function bearExists(bears: BearRepository, id: string): Promise<boolean> {
 export function registerCommentRoutes(
   app: FastifyInstance,
   bears: BearRepository,
-  comments: CommentRepository
+  comments: CommentRepository,
+  reports: CommentReportService
 ): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
@@ -126,6 +131,30 @@ export function registerCommentRoutes(
         throw new NotFoundError('Comment not found.');
       }
       return await reply.code(204).send();
+    }
+  );
+
+  typedApp.post(
+    '/api/comments/:commentId/report',
+    {
+      schema: {
+        tags: ['comments'],
+        summary: 'Report a comment',
+        params: commentParamsSchema,
+        response: {
+          200: commentReportResultSchema,
+          400: problemDetailsSchema,
+          404: problemDetailsSchema,
+          500: problemDetailsSchema,
+        },
+      },
+    },
+    async (request) => {
+      const result = await reports.report(request.params.commentId);
+      if (result === undefined) {
+        throw new NotFoundError('Comment not found.');
+      }
+      return result;
     }
   );
 }
