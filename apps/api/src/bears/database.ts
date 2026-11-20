@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { AppDatabase } from '../database.js';
 import { bears } from '../db/schema.js';
-import type { BearSource } from './bear.js';
+import type { Bear, BearRepository } from './bear.js';
 
 const bearColumns = {
   id: bears.id,
@@ -11,18 +11,22 @@ const bearColumns = {
   range: bears.range,
 };
 
-export function createDatabaseBearSource(database: AppDatabase): BearSource {
-  return {
-    async getBears() {
-      return await database.select(bearColumns).from(bears).orderBy(bears.name);
-    },
-    async getBear(id) {
-      const [bear] = await database
-        .select(bearColumns)
-        .from(bears)
-        .where(eq(bears.id, id))
-        .limit(1);
-      return bear;
-    },
-  };
+export class DrizzleBearRepository implements BearRepository {
+  public constructor(private readonly database: AppDatabase) {}
+
+  public async getBears(): Promise<readonly Bear[]> {
+    return await this.database
+      .select(bearColumns)
+      .from(bears)
+      .orderBy(bears.name);
+  }
+
+  public async getBear(id: string): Promise<Bear | undefined> {
+    const [bear] = await this.database
+      .select(bearColumns)
+      .from(bears)
+      .where(eq(bears.id, id))
+      .limit(1);
+    return bear;
+  }
 }

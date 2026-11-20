@@ -5,12 +5,12 @@ import {
   bearParamsSchema,
   bearSchema,
   bearsSchema,
-  type BearSource,
+  type BearRepository,
 } from './bear.js';
 
 export function registerBearRoutes(
   app: FastifyInstance,
-  source: BearSource
+  bears: BearRepository
 ): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
@@ -28,7 +28,7 @@ export function registerBearRoutes(
         },
       },
     },
-    async () => [...(await source.getBears())]
+    async () => [...(await bears.getBears())]
   );
 
   typedApp.get(
@@ -49,7 +49,7 @@ export function registerBearRoutes(
       },
     },
     async (request) => {
-      const bear = await source.getBear(request.params.id);
+      const bear = await bears.getBear(request.params.id);
       if (bear === undefined) {
         throw new NotFoundError('Bear not found.');
       }

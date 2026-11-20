@@ -21,22 +21,32 @@ export const commentParamsSchema = z.object({
 export type Comment = z.infer<typeof commentSchema>;
 export type NewComment = z.infer<typeof createCommentSchema>;
 
-export interface CommentStore {
-  list: (bearId: string) => readonly Comment[];
-  create: (bearId: string, input: NewComment) => Comment;
-  delete: (id: string) => boolean;
+export interface CommentRepository {
+  list: (bearId: string) => Promise<readonly Comment[]>;
+  listForBears: (bearIds: readonly string[]) => Promise<readonly Comment[]>;
+  create: (bearId: string, input: NewComment) => Promise<Comment>;
+  delete: (id: string) => Promise<boolean>;
 }
 
-export class InMemoryCommentStore implements CommentStore {
+export class InMemoryCommentRepository implements CommentRepository {
   private readonly comments = new Map<string, Comment>();
 
-  public list(bearId: string): readonly Comment[] {
+  public async list(bearId: string): Promise<readonly Comment[]> {
     return [...this.comments.values()].filter(
       (comment) => comment.bearId === bearId
     );
   }
 
-  public create(bearId: string, input: NewComment): Comment {
+  public async listForBears(
+    bearIds: readonly string[]
+  ): Promise<readonly Comment[]> {
+    const selectedBearIds = new Set(bearIds);
+    return [...this.comments.values()].filter((comment) =>
+      selectedBearIds.has(comment.bearId)
+    );
+  }
+
+  public async create(bearId: string, input: NewComment): Promise<Comment> {
     const comment = commentSchema.parse({
       id: randomUUID(),
       bearId,
@@ -48,7 +58,7 @@ export class InMemoryCommentStore implements CommentStore {
     return comment;
   }
 
-  public delete(id: string): boolean {
+  public async delete(id: string): Promise<boolean> {
     return this.comments.delete(id);
   }
 }

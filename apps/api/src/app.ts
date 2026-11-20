@@ -10,10 +10,11 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import type { BearSource } from './bears/bear.js';
-import { createDatabaseBearSource } from './bears/database.js';
+import type { BearRepository } from './bears/bear.js';
+import { DrizzleBearRepository } from './bears/database.js';
 import { registerBearRoutes } from './bears/routes.js';
-import { InMemoryCommentStore, type CommentStore } from './comments/comment.js';
+import type { CommentRepository } from './comments/comment.js';
+import { DrizzleCommentRepository } from './comments/database.js';
 import { registerCommentRoutes } from './comments/routes.js';
 import type { Database } from './database.js';
 import {
@@ -38,26 +39,31 @@ const developmentCorsOrigins = [
 
 export function buildApp(
   options: {
-    bearSource?: BearSource;
-    commentStore?: CommentStore;
+    bearRepository?: BearRepository;
+    commentRepository?: CommentRepository;
     enableErrorTestRoute?: boolean;
     corsAllowedOrigins?: readonly string[];
     database?: Database;
+    logger?: boolean;
   } = {}
 ): FastifyInstance {
   const app = Fastify({
-    logger: true,
+    logger: options.logger ?? true,
     requestIdHeader: 'x-request-id',
   });
-  const bearSource =
-    options.bearSource ??
+  const bearRepository =
+    options.bearRepository ??
     (options.database === undefined
       ? undefined
-      : createDatabaseBearSource(options.database.orm));
-  if (bearSource === undefined) {
-    throw new Error('A database or bear source is required.');
+      : new DrizzleBearRepository(options.database.orm));
+  const commentRepository =
+    options.commentRepository ??
+    (options.database === undefined
+      ? undefined
+      : new DrizzleCommentRepository(options.database.orm));
+  if (bearRepository === undefined || commentRepository === undefined) {
+    throw new Error('A database or both repositories are required.');
   }
-  const commentStore = options.commentStore ?? new InMemoryCommentStore();
   const corsAllowedOrigins =
     options.corsAllowedOrigins ?? developmentCorsOrigins;
 
@@ -137,8 +143,8 @@ export function buildApp(
       }
     );
 
-    registerBearRoutes(app, bearSource);
-    registerCommentRoutes(app, bearSource, commentStore);
+    registerBearRoutes(app, bearRepository);
+    registerCommentRoutes(app, bearRepository, commentRepository);
     const enableErrorTestRoute = options.enableErrorTestRoute ?? false;
     if (enableErrorTestRoute) {
       app.get('/api/testing/unexpected-error', async () => {

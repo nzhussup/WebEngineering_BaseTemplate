@@ -17,7 +17,7 @@ export const bearParamsSchema = z.object({
 
 export type Bear = z.infer<typeof bearSchema>;
 
-export interface BearSource {
+export interface BearRepository {
   getBears: () => Promise<readonly Bear[]>;
   getBear: (id: string) => Promise<Bear | undefined>;
 }

@@ -17,3 +17,11 @@ Migrations are versioned SQL files. They make the same database change in develo
 **Forward-only** means an applied migration is not edited. If it has a mistake, we add a new migration that fixes it. When two branches both create migration `0003`, their order and starting schema are unclear after merging. One branch must regenerate or rename its migration so the history stays linear.
 
 A **natural key** already has meaning in the data. The bear slug is stable and readable, so it works as the bear ID. A **surrogate key** is generated only as an identifier. Comments use UUIDs because their text and author are not unique or stable. Surrogate keys are better when no reliable natural key exists or when the real value may change.
+
+## Task 3: Introduce a repository layer
+
+A repository hides how data is stored. Routes call methods such as `getBear`, `list`, or `create`; they do not contain SQL or Drizzle code. This makes the routes easier to test with memory repositories and allows the database implementation to change without changing HTTP code.
+
+The cost is extra interfaces, classes, and mapping between database rows and API objects. A repository can also hide useful database features if its methods are too general.
+
+The **N+1 problem** happens if we load all bears with one query and then run one comments query for every bear. Eight bears would cause nine queries. More bears produce more queries and more database round trips. `listForBears` accepts all bear IDs and the Drizzle repository uses one `WHERE bear_id IN (...)` query, so loading bears and their comments takes two queries instead of N+1.

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import type { BearSource } from '../bears/bear.js';
+import type { BearRepository } from '../bears/bear.js';
 import { bearParamsSchema } from '../bears/bear.js';
 import { NotFoundError, problemDetailsSchema } from '../errors.js';
 import {
@@ -9,17 +9,17 @@ import {
   commentSchema,
   commentsSchema,
   createCommentSchema,
-  type CommentStore,
+  type CommentRepository,
 } from './comment.js';
 
-async function bearExists(source: BearSource, id: string): Promise<boolean> {
-  return (await source.getBear(id)) !== undefined;
+async function bearExists(bears: BearRepository, id: string): Promise<boolean> {
+  return (await bears.getBear(id)) !== undefined;
 }
 
 export function registerCommentRoutes(
   app: FastifyInstance,
-  bearSource: BearSource,
-  comments: CommentStore
+  bears: BearRepository,
+  comments: CommentRepository
 ): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
@@ -41,10 +41,10 @@ export function registerCommentRoutes(
       },
     },
     async (request) => {
-      if (!(await bearExists(bearSource, request.params.id))) {
+      if (!(await bearExists(bears, request.params.id))) {
         throw new NotFoundError('Bear not found.');
       }
-      return [...comments.list(request.params.id)];
+      return [...(await comments.list(request.params.id))];
     }
   );
 
@@ -67,10 +67,10 @@ export function registerCommentRoutes(
       },
     },
     async (request, reply) => {
-      if (!(await bearExists(bearSource, request.params.id))) {
+      if (!(await bearExists(bears, request.params.id))) {
         throw new NotFoundError('Bear not found.');
       }
-      const comment = comments.create(request.params.id, request.body);
+      const comment = await comments.create(request.params.id, request.body);
       return await reply
         .code(201)
         .header('location', '/api/comments/' + comment.id)
@@ -94,7 +94,7 @@ export function registerCommentRoutes(
       },
     },
     async (request, reply) => {
-      if (!comments.delete(request.params.commentId)) {
+      if (!(await comments.delete(request.params.commentId))) {
         throw new NotFoundError('Comment not found.');
       }
       return await reply.code(204).send();

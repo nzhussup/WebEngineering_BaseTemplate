@@ -3,7 +3,7 @@ import {
   bearsSchema,
   createBearId,
   type Bear,
-  type BearSource,
+  type BearRepository,
 } from './bear.js';
 import { parseBears } from './parser.js';
 import { UpstreamError } from '../errors.js';
@@ -36,7 +36,7 @@ interface WikipediaOptions {
 
 export function createWikipediaBearSource(
   options: WikipediaOptions = {}
-): BearSource {
+): BearRepository {
   const apiUrl = options.apiUrl ?? 'https://en.wikipedia.org/w/api.php';
   const userAgent =
     options.userAgent ??
