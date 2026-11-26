@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { BearRepository } from './bears/bear.js';
 import { DrizzleBearRepository } from './bears/database.js';
 import { registerBearRoutes } from './bears/routes.js';
+import { registerAuthRoutes } from './auth/routes.js';
 import type { CommentRepository } from './comments/comment.js';
 import { DrizzleCommentRepository } from './comments/database.js';
 import {
@@ -169,6 +170,9 @@ export function buildApp(
     );
 
     registerBearRoutes(app, bearRepository);
+    if (options.database !== undefined) {
+      registerAuthRoutes(app, options.database.orm);
+    }
     registerCommentRoutes(
       app,
       bearRepository,

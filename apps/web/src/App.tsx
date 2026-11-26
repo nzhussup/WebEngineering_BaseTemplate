@@ -1,5 +1,12 @@
 import type { ReactElement } from 'react';
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useSearchParams,
+} from 'react-router-dom';
+import { RegisterPage } from './components/RegisterPage.tsx';
 import {
   Header,
   Navigation,
@@ -27,7 +34,9 @@ export function App(): ReactElement {
       <Header />
       <Navigation query={appliedQuery} onSearch={applySearch} />
       <main>
+        <Link to="/register">Create an account</Link>
         <Routes>
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/" element={<Navigate to="/bears" replace />} />
           <Route
             path="/bears"
