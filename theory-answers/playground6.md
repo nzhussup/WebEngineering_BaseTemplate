@@ -31,3 +31,9 @@ Using the OWASP 2021 categories, login limits help with A07 (Identification and 
 A fixed window allows a set number of requests during a time period. The count resets after that period, so bursts can happen near the boundary. A token bucket refills gradually and permits short bursts up to its capacity.
 
 Defense in depth means using independent controls together. Rate limits slow repeated logins, password hashing protects stored credentials, and server-side authorization checks what a signed-in user can do.
+
+## Task 5 – Security review
+
+Parameterized queries send SQL and values separately. PostgreSQL treats a search term as data, even if it contains punctuation. Validation checks the value's shape and length. Valid text can still include quotes, so validation alone cannot guarantee that string-built SQL is safe.
+
+React escapes comment text when rendering it. A CSP on the HTML response adds a second layer by restricting which scripts can run. The API validates comment data, returns JSON with the proper content type, and should sanitize explicitly supported rich HTML before it is rendered. The frontend host needs to deliver its own CSP.

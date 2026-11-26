@@ -508,6 +508,18 @@ Write a short security review of the bear API in your README: choose three OWASP
 
 **Theory question:** Why do parameterised queries stop SQL injection while input validation alone does not? Where is stored XSS mitigated (output encoding in React, Content Security Policy) and what is the server's share of the responsibility?
 
+##### Bear API security review
+
+This review uses the [OWASP Top 10:2025](https://top10.owasp.org/2025/).
+
+| Risk | Where it applies | Mitigation | Residual risk |
+| --- | --- | --- | --- |
+| A01 Broken Access Control | The delete route accepts a comment ID. | The API requires a session and checks the stored owner or moderator role. | A compromised moderator session can delete comments. The report route still accepts anonymous, repeated reports. |
+| A05 Injection | Bear search reaches PostgreSQL and stored comments reach React. | Drizzle binds the search term as a SQL parameter. React renders comment fields as text. | New raw SQL or HTML rendering paths could bypass these protections. Helmet on the API does not set a CSP on the separate frontend HTML served by nginx. |
+| A07 Authentication Failures | Login accepts passwords and issues sessions. | Argon2id protects stored passwords, rate limits slow repeated attempts, and logout revokes the server-side session. | Limits are per IP and per API process. Registration still confirms existing addresses with a 409. |
+
+The CI test sends a normal search containing an apostrophe through Fastify and checks the SQL and bound values at the driver boundary. It confirms that the query text contains a placeholder and the search term travels separately.
+
 ## 7. Caching, Realtime and Background Jobs
 
 The API works and is secure; now it has to stay fast and alive under load. In this playground you add HTTP caching, a server-side cache, live comments via Server-Sent Events, a job queue and idempotent writes. No new infrastructure is required: the cache is in-process and the queue is a PostgreSQL table.
