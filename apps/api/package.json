@@ -12,6 +12,7 @@
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "db:seed:moderator": "node --import tsx src/db/seed-moderator.ts",
     "db:seed:benchmark": "tsx src/db/seed-benchmark.ts",
     "db:benchmark": "tsx src/db/benchmark-comments.ts",
     "db:report-race": "tsx src/db/concurrent-reports.ts"

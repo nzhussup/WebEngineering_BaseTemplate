@@ -13,7 +13,11 @@ import { z } from 'zod';
 import type { BearRepository } from './bears/bear.js';
 import { DrizzleBearRepository } from './bears/database.js';
 import { registerBearRoutes } from './bears/routes.js';
-import { registerAuthRoutes } from './auth/routes.js';
+import {
+  createSessionResolver,
+  registerAuthRoutes,
+  type ResolveSession,
+} from './auth/routes.js';
 import type { CommentRepository } from './comments/comment.js';
 import { DrizzleCommentRepository } from './comments/database.js';
 import {
@@ -57,6 +61,7 @@ export function buildApp(
     database?: Database;
     logger?: boolean;
     secureSessionCookie?: boolean;
+    resolveSession?: ResolveSession;
     reportImplementation?: 'naive' | 'safe';
     reportService?: CommentReportService;
   } = {}
@@ -182,7 +187,11 @@ export function buildApp(
       app,
       bearRepository,
       commentRepository,
-      reportService
+      reportService,
+      options.resolveSession ??
+        (options.database === undefined
+          ? async () => undefined
+          : createSessionResolver(options.database.orm))
     );
     const enableErrorTestRoute = options.enableErrorTestRoute ?? false;
     if (enableErrorTestRoute) {

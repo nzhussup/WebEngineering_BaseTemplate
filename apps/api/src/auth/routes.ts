@@ -24,13 +24,37 @@ function sessionToken(cookie: string | undefined): string | undefined {
   return cookie?.match(/(?:^|;\s*)wildlife_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 }
 
-function unauthorized(): HttpError {
+export function unauthorized(): HttpError {
   return new HttpError(
     'Valid credentials are required.',
     401,
     'urn:problem:unauthorized',
     'Unauthorized'
   );
+}
+
+export type SessionUser = z.infer<typeof publicUserSchema>;
+export type ResolveSession = (
+  cookie: string | undefined
+) => Promise<SessionUser | undefined>;
+
+export function createSessionResolver(database: AppDatabase): ResolveSession {
+  return async (cookie) => {
+    const token = sessionToken(cookie);
+    if (token === undefined) return undefined;
+    const [user] = await database
+      .select({ id: users.id, email: users.email, role: users.role })
+      .from(sessions)
+      .innerJoin(users, eq(sessions.userId, users.id))
+      .where(
+        and(
+          eq(sessions.tokenHash, tokenHash(token)),
+          gt(sessions.expiresAt, new Date())
+        )
+      )
+      .limit(1);
+    return user;
+  };
 }
 
 const registrationSchema = z.strictObject({
@@ -50,6 +74,7 @@ export function registerAuthRoutes(
   secureCookie: boolean
 ): void {
   const auth = app.withTypeProvider<ZodTypeProvider>();
+  const resolveSession = createSessionResolver(database);
   const cookieFlags =
     'Path=/; HttpOnly; SameSite=Lax' + (secureCookie ? '; Secure' : '');
   const publicColumns = { id: users.id, email: users.email, role: users.role };
@@ -134,19 +159,7 @@ export function registerAuthRoutes(
     },
     async (request, reply) => {
       void reply.header('Cache-Control', 'no-store');
-      const token = sessionToken(request.headers.cookie);
-      if (token === undefined) throw unauthorized();
-      const [user] = await database
-        .select(publicColumns)
-        .from(sessions)
-        .innerJoin(users, eq(sessions.userId, users.id))
-        .where(
-          and(
-            eq(sessions.tokenHash, tokenHash(token)),
-            gt(sessions.expiresAt, new Date())
-          )
-        )
-        .limit(1);
+      const user = await resolveSession(request.headers.cookie);
       if (user === undefined) throw unauthorized();
       return user;
     }

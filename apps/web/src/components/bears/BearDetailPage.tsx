@@ -1,14 +1,17 @@
 import type { ReactElement } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { CommentsSection } from '../comments/CommentsSection.tsx';
+import type { Account } from '../LoginPanel.tsx';
 import { Highlight } from '../search/Highlight.tsx';
 import { BearCard } from './BearCard.tsx';
 import { useBear } from './useBears.ts';
 
 export function BearDetailPage({
   query,
+  account,
 }: {
   readonly query: string;
+  readonly account: Account | null;
 }): ReactElement {
   const { bearId } = useParams();
   const location = useLocation();
@@ -34,7 +37,11 @@ export function BearDetailPage({
             <Highlight text={state.bear.name} query={query} />
           </h2>
           <BearCard bear={state.bear} query={query} linkToDetail={false} />
-          <CommentsSection bearId={state.bear.id} query={query} />
+          <CommentsSection
+            bearId={state.bear.id}
+            query={query}
+            account={account}
+          />
         </section>
       </article>
     );

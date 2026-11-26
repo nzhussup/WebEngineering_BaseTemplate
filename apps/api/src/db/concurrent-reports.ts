@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { commentSchema } from '../comments/comment.js';
 import { commentReportResultSchema } from '../comments/report.js';
 import { loadConfig } from '../config.js';
 import { createDatabase } from '../database.js';
@@ -22,21 +21,16 @@ try {
     .limit(1);
   if (bear === undefined) throw new Error('Seed the bears first.');
 
-  const createResponse = await fetch(
-    `${config.reportTestApiUrl}/api/bears/${bear.id}/comments`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        author: 'Concurrency test',
-        text: 'Temporary report race comment',
-      }),
-    }
-  );
-  if (!createResponse.ok) {
-    throw new Error(`Comment creation failed with ${createResponse.status}.`);
-  }
-  const comment = commentSchema.parse(await createResponse.json());
+  const [comment] = await database.orm
+    .insert(comments)
+    .values({
+      bearId: bear.id,
+      author: 'Concurrency test',
+      text: 'Temporary report race comment',
+    })
+    .returning({ id: comments.id });
+  if (comment === undefined)
+    throw new Error('Could not create the test comment.');
   commentId = comment.id;
 
   const results = await Promise.all(

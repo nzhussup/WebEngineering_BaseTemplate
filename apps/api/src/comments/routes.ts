@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { unauthorized, type ResolveSession } from '../auth/routes.js';
 import type { BearRepository } from '../bears/bear.js';
 import { bearParamsSchema } from '../bears/bear.js';
 import {
+  HttpError,
   NotFoundError,
   problemDetailsSchema,
   ValidationError,
@@ -31,7 +33,8 @@ export function registerCommentRoutes(
   app: FastifyInstance,
   bears: BearRepository,
   comments: CommentRepository,
-  reports: CommentReportService
+  reports: CommentReportService,
+  resolveSession: ResolveSession
 ): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
@@ -91,6 +94,7 @@ export function registerCommentRoutes(
         body: createCommentSchema,
         response: {
           201: commentSchema,
+          401: problemDetailsSchema,
           400: problemDetailsSchema,
           404: problemDetailsSchema,
           500: problemDetailsSchema,
@@ -100,10 +104,16 @@ export function registerCommentRoutes(
       },
     },
     async (request, reply) => {
+      const user = await resolveSession(request.headers.cookie);
+      if (user === undefined) throw unauthorized();
       if (!(await bearExists(bears, request.params.id))) {
         throw new NotFoundError('Bear not found.');
       }
-      const comment = await comments.create(request.params.id, request.body);
+      const comment = await comments.create(
+        request.params.id,
+        request.body,
+        user.id
+      );
       return await reply
         .code(201)
         .header('location', '/api/comments/' + comment.id)
@@ -120,6 +130,8 @@ export function registerCommentRoutes(
         params: commentParamsSchema,
         response: {
           204: z.undefined(),
+          401: problemDetailsSchema,
+          403: problemDetailsSchema,
           400: problemDetailsSchema,
           404: problemDetailsSchema,
           500: problemDetailsSchema,
@@ -127,6 +139,18 @@ export function registerCommentRoutes(
       },
     },
     async (request, reply) => {
+      const user = await resolveSession(request.headers.cookie);
+      if (user === undefined) throw unauthorized();
+      const owner = await comments.findOwner(request.params.commentId);
+      if (owner === undefined) throw new NotFoundError('Comment not found.');
+      if (user.role !== 'moderator' && owner !== user.id) {
+        throw new HttpError(
+          'You cannot delete this comment.',
+          403,
+          'urn:problem:forbidden',
+          'Forbidden'
+        );
+      }
       if (!(await comments.delete(request.params.commentId))) {
         throw new NotFoundError('Comment not found.');
       }

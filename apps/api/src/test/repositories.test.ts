@@ -28,10 +28,29 @@ void test('routes work with in-memory repositories and no database', async () =>
     bearRepository: new InMemoryBearRepository([brownBear, polarBear]),
     commentRepository: comments,
     logger: false,
+    resolveSession: async (cookie) =>
+      cookie === undefined
+        ? undefined
+        : {
+            id:
+              cookie === 'author'
+                ? 'ae017534-6a8d-43e3-ad21-07ef678f37d9'
+                : 'b66daf2e-febc-45bf-a4dd-45091bed2d84',
+            email: 'test@example.test',
+            role: cookie === 'moderator' ? 'moderator' : 'user',
+          },
   });
+
+  const anonymousCreate = await app.inject({
+    method: 'POST',
+    url: '/api/bears/u-arctos/comments',
+    payload: { author: 'Ada', text: 'A useful comment.' },
+  });
+  assert.equal(anonymousCreate.statusCode, 401);
 
   const createdResponse = await app.inject({
     method: 'POST',
+    headers: { cookie: 'author' },
     url: '/api/bears/u-arctos/comments',
     payload: { author: 'Ada', text: 'A useful comment.' },
   });
@@ -105,12 +124,19 @@ void test('routes work with in-memory repositories and no database', async () =>
   });
   assert.equal(invalidCursor.statusCode, 400);
 
-  const deletedResponse = await app.inject({
-    method: 'DELETE',
-    url: '/api/comments/' + created.id,
-  });
-  assert.equal(deletedResponse.statusCode, 204);
-  await comments.delete(second.id);
+  for (const [cookie, id, status] of [
+    [undefined, created.id, 401],
+    ['other', created.id, 403],
+    ['author', created.id, 204],
+    ['moderator', second.id, 204],
+  ] as const) {
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/api/comments/' + id,
+      headers: cookie === undefined ? {} : { cookie },
+    });
+    assert.equal(response.statusCode, status);
+  }
 
   const emptyResponse = await app.inject({
     method: 'GET',

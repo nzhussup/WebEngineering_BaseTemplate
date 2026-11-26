@@ -5,6 +5,7 @@ export interface Comment {
   readonly id: string;
   readonly bearId: string;
   readonly author: string;
+  readonly authorId: string | null;
   readonly text: string;
   readonly createdAt: string;
 }
@@ -24,6 +25,7 @@ function isComment(value: unknown): value is Comment {
     typeof value.id === 'string' &&
     typeof value.bearId === 'string' &&
     typeof value.author === 'string' &&
+    (typeof value.authorId === 'string' || value.authorId === null) &&
     typeof value.text === 'string' &&
     typeof value.createdAt === 'string'
   );
@@ -71,6 +73,7 @@ export async function createComment(
     apiUrl('/api/bears/' + encodeURIComponent(bearId) + '/comments'),
     {
       method: 'POST',
+      credentials: 'include',
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
@@ -90,6 +93,7 @@ export async function deleteComment(id: string): Promise<void> {
     apiUrl('/api/comments/' + encodeURIComponent(id)),
     {
       method: 'DELETE',
+      credentials: 'include',
     }
   );
   if (response.status === 204) return;

@@ -13,21 +13,37 @@ async function authRequest(
   });
 }
 
-async function readEmail(response: Response): Promise<string> {
+export interface Account {
+  readonly id: string;
+  readonly email: string;
+  readonly role: string;
+}
+
+async function readAccount(response: Response): Promise<Account> {
   const user = await readJsonResponse(response);
   if (
     typeof user !== 'object' ||
     user === null ||
     !('email' in user) ||
-    typeof user.email !== 'string'
+    typeof user.email !== 'string' ||
+    !('id' in user) ||
+    typeof user.id !== 'string' ||
+    !('role' in user) ||
+    typeof user.role !== 'string'
   ) {
     throw new Error('Invalid account response.');
   }
-  return user.email;
+  return { id: user.id, email: user.email, role: user.role };
 }
 
-export function LoginPanel(): ReactElement {
-  const [email, setEmail] = useState<string | null>(null);
+export function LoginPanel({
+  account,
+  setAccount,
+}: {
+  readonly account: Account | null;
+  readonly setAccount: (account: Account | null) => void;
+}): ReactElement {
+  const email = account?.email ?? null;
   const [pending, setPending] = useState(true);
   const [error, setError] = useState('');
 
@@ -37,8 +53,8 @@ export function LoginPanel(): ReactElement {
       try {
         const response = await authRequest('me', { signal: controller.signal });
         if (response.status === 401) return;
-        const account = await readEmail(response);
-        if (!controller.signal.aborted) setEmail(account);
+        const user = await readAccount(response);
+        if (!controller.signal.aborted) setAccount(user);
       } catch {
         if (!controller.signal.aborted)
           setError('Could not check your session.');
@@ -49,7 +65,7 @@ export function LoginPanel(): ReactElement {
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [setAccount]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -62,7 +78,7 @@ export function LoginPanel(): ReactElement {
       if (email !== null) {
         const response = await authRequest('logout', { method: 'POST' });
         if (!response.ok) await readJsonResponse(response);
-        setEmail(null);
+        setAccount(null);
       } else {
         const response = await authRequest('login', {
           method: 'POST',
@@ -72,9 +88,9 @@ export function LoginPanel(): ReactElement {
             password: data.get('password'),
           }),
         });
-        const account = await readEmail(response);
+        const user = await readAccount(response);
         form.reset();
-        setEmail(account);
+        setAccount(user);
       }
     } catch (reason) {
       setError(

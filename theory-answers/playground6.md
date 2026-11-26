@@ -15,3 +15,11 @@ A session cookie carries a short random ID. The server looks it up and can revok
 Browser storage depends on how the credential is delivered. XSS can read a token in localStorage. An HttpOnly cookie protects both a session ID and a JWT from direct JavaScript reads, but injected code can still send requests as the user.
 
 SameSite=Lax limits cookies on cross-site requests such as form POSTs, reducing CSRF. It still allows cookies on top-level cross-site GET navigation, so GET endpoints should only read data. SameSite does not stop XSS.
+
+## Task 3 – Comment authorization
+
+Authentication checks who is signed in. Authorization checks whether that person may perform the action. No valid session gives 401. A signed-in user who lacks permission gets 403.
+
+Role-based access control gives moderators permission to delete any comment. The ownership check lets a regular user delete a comment only when its author ID matches their session user ID.
+
+An IDOR occurs when an API accepts an object ID without checking access to that object. It is a form of broken access control. Hiding Delete helps the UI reflect permissions. The API must still check every request because clients can call it directly.

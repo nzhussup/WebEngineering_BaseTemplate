@@ -7,8 +7,10 @@ import {
   type Comment,
 } from '../../api/comments.ts';
 import { Highlight } from '../search/Highlight.tsx';
+import type { Account } from '../LoginPanel.tsx';
 
 interface Props {
+  readonly account: Account | null;
   readonly bearId: string;
   readonly query: string;
 }
@@ -17,10 +19,12 @@ function CommentList({
   comments,
   query,
   onDelete,
+  account,
 }: {
   readonly comments: readonly Comment[];
   readonly query: string;
   readonly onDelete: (id: string) => Promise<void>;
+  readonly account: Account | null;
 }): ReactElement {
   return (
     <ul className="comment-container">
@@ -32,14 +36,18 @@ function CommentList({
           <p>
             <Highlight text={comment.text} query={query} />
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              void onDelete(comment.id);
-            }}
-          >
-            Delete
-          </button>
+          {account !== null &&
+            (account.role === 'moderator' ||
+              account.id === comment.authorId) && (
+              <button
+                type="button"
+                onClick={() => {
+                  void onDelete(comment.id);
+                }}
+              >
+                Delete
+              </button>
+            )}
         </li>
       ))}
     </ul>
@@ -128,7 +136,11 @@ function CommentForm({
   );
 }
 
-export function CommentsSection({ bearId, query }: Props): ReactElement {
+export function CommentsSection({
+  bearId,
+  query,
+  account,
+}: Props): ReactElement {
   const [visible, setVisible] = useState(false);
   const [comments, setComments] = useState<readonly Comment[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -231,7 +243,11 @@ export function CommentsSection({ bearId, query }: Props): ReactElement {
         <h2>
           <Highlight text="Add comment" query={query} />
         </h2>
-        <CommentForm onAdd={add} />
+        {account === null ? (
+          <p>Log in to add a comment.</p>
+        ) : (
+          <CommentForm onAdd={add} />
+        )}
         <h2>
           <Highlight text="Comments" query={query} />
         </h2>
@@ -252,7 +268,12 @@ export function CommentsSection({ bearId, query }: Props): ReactElement {
         {!loading && error === '' && comments.length === 0 && (
           <p>No comments yet.</p>
         )}
-        <CommentList comments={comments} query={query} onDelete={remove} />
+        <CommentList
+          comments={comments}
+          query={query}
+          onDelete={remove}
+          account={account}
+        />
         {nextCursor !== null && error === '' && (
           <button
             type="button"

@@ -15,6 +15,7 @@ function toComment(row: typeof comments.$inferSelect): Comment {
     id: row.id,
     bearId: row.bearId,
     author: row.author,
+    authorId: row.authorId,
     text: row.text,
     createdAt: row.createdAt.toISOString(),
   };
@@ -70,10 +71,23 @@ export class DrizzleCommentRepository implements CommentRepository {
     return rows.map(toComment);
   }
 
-  public async create(bearId: string, input: NewComment): Promise<Comment> {
+  public async findOwner(id: string): Promise<string | null | undefined> {
+    const [row] = await this.database
+      .select({ authorId: comments.authorId })
+      .from(comments)
+      .where(eq(comments.id, id))
+      .limit(1);
+    return row?.authorId;
+  }
+
+  public async create(
+    bearId: string,
+    input: NewComment,
+    authorId?: string
+  ): Promise<Comment> {
     const [row] = await this.database
       .insert(comments)
-      .values({ bearId, author: input.author, text: input.text })
+      .values({ bearId, author: input.author, text: input.text, authorId })
       .returning();
     if (row === undefined) {
       throw new Error('The database did not return the created comment.');

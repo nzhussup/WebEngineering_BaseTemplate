@@ -10,6 +10,7 @@ export const createCommentSchema = z
   .strict();
 
 export const commentSchema = createCommentSchema.extend({
+  authorId: z.uuid().nullable(),
   id: z.string().uuid(),
   bearId: z.string().min(1),
   createdAt: z.string().datetime(),
@@ -64,7 +65,12 @@ export interface CommentRepository extends CommentReportRepository {
     cursor?: CommentCursor
   ) => Promise<CommentPage>;
   listForBears: (bearIds: readonly string[]) => Promise<readonly Comment[]>;
-  create: (bearId: string, input: NewComment) => Promise<Comment>;
+  create: (
+    bearId: string,
+    input: NewComment,
+    authorId?: string
+  ) => Promise<Comment>;
+  findOwner: (id: string) => Promise<string | null | undefined>;
   delete: (id: string) => Promise<boolean>;
 }
 
@@ -118,11 +124,20 @@ export class InMemoryCommentRepository implements CommentRepository {
     );
   }
 
-  public async create(bearId: string, input: NewComment): Promise<Comment> {
+  public async findOwner(id: string): Promise<string | null | undefined> {
+    return this.comments.get(id)?.authorId;
+  }
+
+  public async create(
+    bearId: string,
+    input: NewComment,
+    authorId?: string
+  ): Promise<Comment> {
     const comment = commentSchema.parse({
       id: randomUUID(),
       bearId,
       author: input.author,
+      authorId: authorId ?? null,
       text: input.text,
       createdAt: new Date().toISOString(),
     });
