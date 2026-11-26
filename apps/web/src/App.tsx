@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { RegisterPage } from './components/RegisterPage.tsx';
+import { LoginPanel } from './components/LoginPanel.tsx';
 import {
   Header,
   Navigation,
@@ -34,6 +35,7 @@ export function App(): ReactElement {
       <Header />
       <Navigation query={appliedQuery} onSearch={applySearch} />
       <main>
+        <LoginPanel />
         <Link to="/register">Create an account</Link>
         <Routes>
           <Route path="/register" element={<RegisterPage />} />

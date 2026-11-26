@@ -469,6 +469,19 @@ Implement `POST /api/auth/login`, `POST /api/auth/logout` and `GET /api/auth/me`
 
 **Theory question:** Compare session cookies and JWTs regarding revocation, statelessness, size and storage in the browser. What does an XSS attacker get in each case, and how does `SameSite` relate to CSRF?
 
+##### ADR – PostgreSQL sessions
+
+1. Context: the React app needs to remember who signed in.
+2. Context: logout must invalidate the current credential immediately.
+3. Option A: store a session in PostgreSQL and send an opaque cookie.
+4. Option B: send a signed JWT that the API can verify locally.
+5. Decision: use PostgreSQL sessions because the stack already includes PostgreSQL.
+6. The cookie carries a random token and PostgreSQL stores its SHA-256 digest.
+7. The cookie uses HttpOnly, SameSite=Lax, Path=/ and Secure in production.
+8. Sessions expire after 24 hours and logout deletes the current session.
+9. Each authenticated request needs a database lookup.
+10. Expired rows need periodic cleanup as usage grows.
+
 #### Task 3: Authorisation for comments
 
 Comments get an `author_id`. Creating a comment requires a login (401 otherwise); deleting is allowed for the author and for users with the role `moderator` (403 otherwise). Seed one moderator. Enforce the rules in one place on the server (a `preHandler` or a policy function) and let the UI only reflect them by hiding the delete button where the call would fail.

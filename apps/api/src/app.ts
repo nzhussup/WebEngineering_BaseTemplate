@@ -56,6 +56,7 @@ export function buildApp(
     corsAllowedOrigins?: readonly string[];
     database?: Database;
     logger?: boolean;
+    secureSessionCookie?: boolean;
     reportImplementation?: 'naive' | 'safe';
     reportService?: CommentReportService;
   } = {}
@@ -171,7 +172,11 @@ export function buildApp(
 
     registerBearRoutes(app, bearRepository);
     if (options.database !== undefined) {
-      registerAuthRoutes(app, options.database.orm);
+      registerAuthRoutes(
+        app,
+        options.database.orm,
+        options.secureSessionCookie ?? false
+      );
     }
     registerCommentRoutes(
       app,

@@ -9,6 +9,7 @@ const database = createDatabase({
   connectionTimeoutMillis: config.databaseConnectTimeoutMs,
 });
 const app = buildApp({
+  secureSessionCookie: config.nodeEnv === 'production',
   database,
   corsAllowedOrigins: config.corsAllowedOrigins,
   enableErrorTestRoute: config.enableErrorTestRoute,

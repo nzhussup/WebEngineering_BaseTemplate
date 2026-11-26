@@ -1,13 +1,40 @@
-import { argon2id, hash } from 'argon2';
+import { createHash, randomBytes } from 'node:crypto';
+import { argon2id, hash, verify } from 'argon2';
+import { and, eq, gt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { AppDatabase } from '../database.js';
-import { users } from '../db/schema.js';
+import { sessions, users } from '../db/schema.js';
 import { HttpError, problemDetailsSchema } from '../errors.js';
 
+const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const publicUserSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  role: z.string(),
+});
+const sessionAge = 60 * 60 * 24;
+
+function tokenHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function sessionToken(cookie: string | undefined): string | undefined {
+  return cookie?.match(/(?:^|;\s*)wildlife_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+}
+
+function unauthorized(): HttpError {
+  return new HttpError(
+    'Valid credentials are required.',
+    401,
+    'urn:problem:unauthorized',
+    'Unauthorized'
+  );
+}
+
 const registrationSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  email: emailSchema,
   password: z
     .string()
     .max(1024)
@@ -19,8 +46,112 @@ const registrationSchema = z.strictObject({
 
 export function registerAuthRoutes(
   app: FastifyInstance,
-  database: AppDatabase
+  database: AppDatabase,
+  secureCookie: boolean
 ): void {
+  const auth = app.withTypeProvider<ZodTypeProvider>();
+  const cookieFlags =
+    'Path=/; HttpOnly; SameSite=Lax' + (secureCookie ? '; Secure' : '');
+  const publicColumns = { id: users.id, email: users.email, role: users.role };
+  const dummyHash = hash(randomBytes(32), { type: argon2id });
+
+  auth.post(
+    '/api/auth/login',
+    {
+      bodyLimit: 8192,
+      schema: {
+        tags: ['auth'],
+        body: z.strictObject({
+          email: emailSchema,
+          password: z.string().min(1).max(1024),
+        }),
+        response: { 200: publicUserSchema, 401: problemDetailsSchema },
+      },
+    },
+    async (request, reply) => {
+      const [user] = await database
+        .select({
+          ...publicColumns,
+          passwordHash: users.passwordHash,
+        })
+        .from(users)
+        .where(eq(users.email, request.body.email))
+        .limit(1);
+      const valid = await verify(
+        user?.passwordHash ?? (await dummyHash),
+        request.body.password
+      );
+      if (user === undefined || !valid) throw unauthorized();
+
+      const token = randomBytes(32).toString('hex');
+      const previous = sessionToken(request.headers.cookie);
+      await database.transaction(async (transaction) => {
+        if (previous !== undefined) {
+          await transaction
+            .delete(sessions)
+            .where(eq(sessions.tokenHash, tokenHash(previous)));
+        }
+        await transaction.insert(sessions).values({
+          tokenHash: tokenHash(token),
+          userId: user.id,
+          expiresAt: new Date(Date.now() + sessionAge * 1000),
+        });
+      });
+      return await reply
+        .header('Cache-Control', 'no-store')
+        .header(
+          'Set-Cookie',
+          `wildlife_session=${token}; Max-Age=${sessionAge}; ${cookieFlags}`
+        )
+        .send({ id: user.id, email: user.email, role: user.role });
+    }
+  );
+
+  auth.post(
+    '/api/auth/logout',
+    { schema: { tags: ['auth'], response: { 204: z.undefined() } } },
+    async (request, reply) => {
+      const token = sessionToken(request.headers.cookie);
+      if (token !== undefined) {
+        await database
+          .delete(sessions)
+          .where(eq(sessions.tokenHash, tokenHash(token)));
+      }
+      return await reply
+        .header('Set-Cookie', `wildlife_session=; Max-Age=0; ${cookieFlags}`)
+        .code(204)
+        .send();
+    }
+  );
+
+  auth.get(
+    '/api/auth/me',
+    {
+      schema: {
+        tags: ['auth'],
+        response: { 200: publicUserSchema, 401: problemDetailsSchema },
+      },
+    },
+    async (request, reply) => {
+      void reply.header('Cache-Control', 'no-store');
+      const token = sessionToken(request.headers.cookie);
+      if (token === undefined) throw unauthorized();
+      const [user] = await database
+        .select(publicColumns)
+        .from(sessions)
+        .innerJoin(users, eq(sessions.userId, users.id))
+        .where(
+          and(
+            eq(sessions.tokenHash, tokenHash(token)),
+            gt(sessions.expiresAt, new Date())
+          )
+        )
+        .limit(1);
+      if (user === undefined) throw unauthorized();
+      return user;
+    }
+  );
+
   app.withTypeProvider<ZodTypeProvider>().post(
     '/api/auth/register',
     {
