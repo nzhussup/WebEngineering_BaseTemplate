@@ -2,11 +2,11 @@ services:
   db:
     image: postgres:18-alpine
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_DB: wildlife
       POSTGRES_USER: wildlife
-      POSTGRES_PASSWORD: wildlife
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U wildlife -d wildlife']
       interval: 5s
@@ -23,7 +23,8 @@ services:
     ports:
       - '3000:3000'
     environment:
-      DATABASE_URL: postgresql://wildlife:wildlife@db:5432/wildlife
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Set COMPOSE_DATABASE_URL in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       REPORT_IMPLEMENTATION: ${REPORT_IMPLEMENTATION:-safe}
     depends_on:
       db:

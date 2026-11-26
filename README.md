@@ -496,6 +496,8 @@ Add rate limiting to login and register (429 with `Retry-After`), security heade
 
 **Done:** a brute-force script against `/api/auth/login` receives 429 after the configured number of attempts; `curl -I` shows the security headers; the secret scan runs in CI.
 
+For local setup, copy `.env.example` to `.env` and fill in the database password and both connection URLs before running Compose. Export the host `DATABASE_URL` when running migrations or seed scripts outside Compose. For an existing PostgreSQL volume, use the password already configured for its database user or rotate that password separately.
+
 **Theory question:** Map your measures to the OWASP Top 10: which items do they address? Explain token bucket versus fixed window rate limiting, and what "defence in depth" means for this API.
 
 #### Task 5: Security review and one attack test

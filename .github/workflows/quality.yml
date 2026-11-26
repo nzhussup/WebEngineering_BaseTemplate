@@ -18,6 +18,10 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan repository history for secrets
+        run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$GITHUB_WORKSPACE:/repo:ro" zricethezav/gitleaks:v8.24.3 git --redact /repo
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -27,3 +31,5 @@ jobs:
         run: npm ci
       - name: Check both workspaces
         run: npm run check
+      - name: Run API tests
+        run: npm test

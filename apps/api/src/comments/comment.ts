@@ -16,12 +16,12 @@ export const commentSchema = createCommentSchema.extend({
   createdAt: z.string().datetime(),
 });
 export const commentsSchema = z.array(commentSchema);
-export const commentParamsSchema = z.object({
-  commentId: z.string().uuid(),
+export const commentParamsSchema = z.strictObject({
+  commentId: z.uuid(),
 });
-export const commentListQuerySchema = z.object({
+export const commentListQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  cursor: z.string().min(1).optional(),
+  cursor: z.string().min(1).max(256).optional(),
 });
 export const commentPageSchema = z.object({
   comments: commentsSchema,
@@ -40,8 +40,8 @@ export interface CommentPage {
 }
 
 const cursorSchema = z.object({
-  createdAt: z.string().datetime(),
-  id: z.string().uuid(),
+  createdAt: z.iso.datetime(),
+  id: z.uuid(),
 });
 
 export function encodeCommentCursor(cursor: CommentCursor): string {

@@ -6,6 +6,73 @@ import {
   InMemoryCommentRepository,
 } from '../comments/comment.js';
 import { InMemoryBearRepository } from '../bears/in-memory.js';
+import type { Database } from '../database.js';
+
+void test('auth limits, security headers and CORS', async (context) => {
+  const database = {
+    orm: {
+      select: () => ({
+        from: () => ({ where: () => ({ limit: async () => [] }) }),
+      }),
+    },
+    close: async () => {},
+  } as unknown as Database;
+  const app = buildApp({
+    database,
+    bearRepository: new InMemoryBearRepository([]),
+    commentRepository: new InMemoryCommentRepository(),
+    logger: false,
+    corsAllowedOrigins: ['https://app.example.test'],
+  });
+  context.after(async () => {
+    await app.close();
+  });
+
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: {
+        email: 'missing@example.test',
+        password: 'fixed test password',
+      },
+    });
+    assert.equal(response.statusCode, attempt === 6 ? 429 : 401);
+    if (attempt === 6) {
+      assert.ok(Number(response.headers['retry-after']) > 0);
+      assert.match(
+        String(response.headers['content-type']),
+        /application\/problem\+json/
+      );
+    }
+  }
+
+  const oversized = await app.inject({
+    method: 'POST',
+    url: '/api/auth/register',
+    payload: { email: 'test@example.test', password: 'x'.repeat(9000) },
+  });
+  assert.equal(oversized.statusCode, 413);
+
+  const allowed = await app.inject({
+    method: 'HEAD',
+    url: '/health',
+    headers: { origin: 'https://app.example.test' },
+  });
+  assert.equal(allowed.statusCode, 200);
+  assert.equal(allowed.headers['x-content-type-options'], 'nosniff');
+  assert.equal(
+    allowed.headers['access-control-allow-origin'],
+    'https://app.example.test'
+  );
+  assert.equal(allowed.headers['access-control-allow-credentials'], 'true');
+
+  const denied = await app.inject({
+    url: '/health',
+    headers: { origin: 'https://other.example.test' },
+  });
+  assert.equal(denied.headers['access-control-allow-origin'], undefined);
+});
 
 const brownBear = {
   id: 'u-arctos',

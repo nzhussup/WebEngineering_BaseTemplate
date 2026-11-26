@@ -1,4 +1,6 @@
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify from 'fastify';
@@ -33,6 +35,7 @@ import {
 import { registerCommentRoutes } from './comments/routes.js';
 import type { Database } from './database.js';
 import {
+  HttpError,
   problemDetailsSchema,
   registerErrorHandling,
   ServiceUnavailableError,
@@ -67,6 +70,7 @@ export function buildApp(
   } = {}
 ): FastifyInstance {
   const app = Fastify({
+    bodyLimit: 16 * 1024,
     logger: options.logger ?? true,
     requestIdHeader: 'x-request-id',
   });
@@ -102,11 +106,24 @@ export function buildApp(
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
+  void app.register(helmet);
+  void app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: () =>
+      new HttpError(
+        'Try again after the retry interval.',
+        429,
+        'urn:problem:rate-limit',
+        'Too many requests'
+      ),
+  });
+
   void app.register(cors, {
     origin: [...corsAllowedOrigins],
-    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS'],
+    strictPreflight: true,
     allowedHeaders: ['content-type', 'x-request-id'],
-    exposedHeaders: ['location', 'x-request-id'],
+    exposedHeaders: ['location', 'x-request-id', 'retry-after'],
     credentials: true,
   });
   void app.register(swagger, {

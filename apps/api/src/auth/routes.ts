@@ -15,6 +15,7 @@ const publicUserSchema = z.object({
   role: z.string(),
 });
 const sessionAge = 60 * 60 * 24;
+const authRateLimit = { max: 5, timeWindow: '1 minute' };
 
 function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -84,13 +85,20 @@ export function registerAuthRoutes(
     '/api/auth/login',
     {
       bodyLimit: 8192,
+      config: { rateLimit: authRateLimit },
       schema: {
         tags: ['auth'],
         body: z.strictObject({
           email: emailSchema,
           password: z.string().min(1).max(1024),
         }),
-        response: { 200: publicUserSchema, 401: problemDetailsSchema },
+        response: {
+          200: publicUserSchema,
+          400: problemDetailsSchema,
+          401: problemDetailsSchema,
+          413: problemDetailsSchema,
+          429: problemDetailsSchema,
+        },
       },
     },
     async (request, reply) => {
@@ -169,6 +177,7 @@ export function registerAuthRoutes(
     '/api/auth/register',
     {
       bodyLimit: 8192,
+      config: { rateLimit: authRateLimit },
       schema: {
         tags: ['auth'],
         summary: 'Register an account',
@@ -177,6 +186,8 @@ export function registerAuthRoutes(
           201: z.object({ id: z.uuid(), email: z.email(), role: z.string() }),
           400: problemDetailsSchema,
           409: problemDetailsSchema,
+          413: problemDetailsSchema,
+          429: problemDetailsSchema,
         },
       },
     },

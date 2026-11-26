@@ -11,10 +11,10 @@ export const bearSchema = z
   .strict();
 
 export const bearsSchema = z.array(bearSchema);
-export const bearParamsSchema = z.object({
+export const bearParamsSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 });
-export const bearListQuerySchema = z.object({
+export const bearListQuerySchema = z.strictObject({
   q: z.string().trim().max(100).optional(),
 });
 

@@ -130,6 +130,12 @@ function problemFromError(error: unknown, requestId: string): ProblemDetails {
   }
 
   const errorRecord = isRecord(error) ? error : {};
+  if (errorRecord.statusCode === 413 || errorRecord.statusCode === 415) {
+    const status = errorRecord.statusCode;
+    const title =
+      status === 413 ? 'Payload too large' : 'Unsupported media type';
+    return { type: 'about:blank', title, status, detail: title, instance };
+  }
   if (Array.isArray(errorRecord.validation)) {
     return {
       type: 'urn:problem:validation-error',

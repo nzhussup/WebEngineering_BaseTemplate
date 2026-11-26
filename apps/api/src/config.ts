@@ -64,7 +64,18 @@ export function loadConfig(environment: NodeJS.ProcessEnv): AppConfig {
   const corsAllowedOrigins = parsed.CORS_ALLOWED_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin !== '')
-    .map((origin) => z.url().parse(origin));
+    .map((origin) =>
+      z
+        .url()
+        .refine((value) => {
+          const url = new URL(value);
+          return (
+            (url.protocol === 'http:' || url.protocol === 'https:') &&
+            value === url.origin
+          );
+        }, 'Expected an exact HTTP(S) origin.')
+        .parse(origin)
+    );
 
   return {
     nodeEnv: parsed.NODE_ENV,
@@ -73,7 +84,11 @@ export function loadConfig(environment: NodeJS.ProcessEnv): AppConfig {
     databaseUrl: parsed.DATABASE_URL,
     databasePoolMax: parsed.DB_POOL_MAX,
     databaseConnectTimeoutMs: parsed.DB_CONNECT_TIMEOUT_MS,
-    corsAllowedOrigins,
+    corsAllowedOrigins:
+      parsed.NODE_ENV === 'production' &&
+      environment.CORS_ALLOWED_ORIGINS === undefined
+        ? []
+        : corsAllowedOrigins,
     enableErrorTestRoute: parsed.ENABLE_ERROR_TEST_ROUTE,
     reportImplementation: parsed.REPORT_IMPLEMENTATION,
     reportTestApiUrl: parsed.REPORT_TEST_API_URL,

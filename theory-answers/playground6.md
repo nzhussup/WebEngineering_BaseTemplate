@@ -23,3 +23,11 @@ Authentication checks who is signed in. Authorization checks whether that person
 Role-based access control gives moderators permission to delete any comment. The ownership check lets a regular user delete a comment only when its author ID matches their session user ID.
 
 An IDOR occurs when an API accepts an object ID without checking access to that object. It is a form of broken access control. Hiding Delete helps the UI reflect permissions. The API must still check every request because clients can call it directly.
+
+## Task 4 – API hardening
+
+Using the OWASP 2021 categories, login limits help with A07 (Identification and Authentication Failures). Helmet, explicit CORS origins and size limits address A05 (Security Misconfiguration). Input validation reduces malformed input, while parameterized queries remain the main defense against SQL injection (A03). Secret scanning catches accidental credential commits.
+
+A fixed window allows a set number of requests during a time period. The count resets after that period, so bursts can happen near the boundary. A token bucket refills gradually and permits short bursts up to its capacity.
+
+Defense in depth means using independent controls together. Rate limits slow repeated logins, password hashing protects stored credentials, and server-side authorization checks what a signed-in user can do.
