@@ -131,7 +131,6 @@ export function registerAuthRoutes(
         });
       });
       return await reply
-        .header('Cache-Control', 'no-store')
         .header(
           'Set-Cookie',
           `wildlife_session=${token}; Max-Age=${sessionAge}; ${cookieFlags}`
@@ -165,8 +164,7 @@ export function registerAuthRoutes(
         response: { 200: publicUserSchema, 401: problemDetailsSchema },
       },
     },
-    async (request, reply) => {
-      void reply.header('Cache-Control', 'no-store');
+    async (request) => {
       const user = await resolveSession(request.headers.cookie);
       if (user === undefined) throw unauthorized();
       return user;

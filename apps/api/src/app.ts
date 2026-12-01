@@ -122,8 +122,8 @@ export function buildApp(
     origin: [...corsAllowedOrigins],
     methods: ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS'],
     strictPreflight: true,
-    allowedHeaders: ['content-type', 'x-request-id'],
-    exposedHeaders: ['location', 'x-request-id', 'retry-after'],
+    allowedHeaders: ['content-type', 'x-request-id', 'if-none-match'],
+    exposedHeaders: ['location', 'x-request-id', 'retry-after', 'etag'],
     credentials: true,
   });
   void app.register(swagger, {
@@ -143,6 +143,7 @@ export function buildApp(
   });
 
   app.addHook('onRequest', (request, reply, done) => {
+    void reply.header('Cache-Control', 'private, no-store');
     void reply.header('x-request-id', request.id);
     done();
   });

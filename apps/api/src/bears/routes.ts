@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
+import type { FastifyInstance, onSendHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { NotFoundError, problemDetailsSchema } from '../errors.js';
 import {
@@ -9,6 +10,33 @@ import {
   type BearRepository,
 } from './bear.js';
 
+const cacheBearResponse: onSendHookHandler = (
+  request,
+  reply,
+  payload,
+  done
+) => {
+  if (reply.statusCode !== 200 || typeof payload !== 'string') {
+    done(null, payload);
+    return;
+  }
+  const tag = '"' + createHash('sha256').update(payload).digest('hex') + '"';
+  void reply.header('ETag', 'W/' + tag);
+  void reply.header(
+    'Cache-Control',
+    'public, max-age=60, stale-while-revalidate=300'
+  );
+
+  const condition = request.headers['if-none-match']?.trim();
+  const candidates = condition?.match(/"[^"]*"/g);
+  if (condition === '*' || candidates?.includes(tag) === true) {
+    void reply.code(304);
+    done(null, null);
+    return;
+  }
+  done(null, payload);
+};
+
 export function registerBearRoutes(
   app: FastifyInstance,
   bears: BearRepository
@@ -18,6 +46,7 @@ export function registerBearRoutes(
   typedApp.get(
     '/api/bears',
     {
+      onSend: cacheBearResponse,
       schema: {
         tags: ['bears'],
         summary: 'List all bears',
@@ -36,6 +65,7 @@ export function registerBearRoutes(
   typedApp.get(
     '/api/bears/:id',
     {
+      onSend: cacheBearResponse,
       schema: {
         tags: ['bears'],
         summary: 'Get one bear',
