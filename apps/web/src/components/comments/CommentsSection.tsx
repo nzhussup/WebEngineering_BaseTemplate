@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import {
   createComment,
@@ -7,6 +7,7 @@ import {
   type Comment,
 } from '../../api/comments.ts';
 import { Highlight } from '../search/Highlight.tsx';
+import { apiUrl } from '../../api/config.ts';
 import type { Account } from '../LoginPanel.tsx';
 
 interface Props {
@@ -148,13 +149,34 @@ export function CommentsSection({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const activeLoad = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const stream = new EventSource(
+      apiUrl('/api/bears/' + encodeURIComponent(bearId) + '/comments/stream'),
+      { withCredentials: true }
+    );
+    function sync(): void {
+      activeLoad.current?.abort();
+      setReload((previous) => previous + 1);
+    }
+    stream.addEventListener('comments.reset', sync);
+    stream.addEventListener('comment.created', sync);
+    stream.addEventListener('comment.deleted', sync);
+    return () => {
+      stream.close();
+    };
+  }, [bearId]);
 
   useEffect(() => {
     const controller = new AbortController();
+    activeLoad.current = controller;
     setLoading(true);
+    setLoadingMore(false);
     setError('');
     fetchComments(bearId, controller.signal)
       .then((page) => {
+        if (controller.signal.aborted) return;
         setComments(page.comments);
         setNextCursor(page.nextCursor);
       })
@@ -175,7 +197,11 @@ export function CommentsSection({
   async function add(author: string, text: string): Promise<boolean> {
     try {
       const comment = await createComment(bearId, author, text);
-      setComments((previous) => [comment, ...previous]);
+      setComments((previous) =>
+        previous.some((item) => item.id === comment.id)
+          ? previous
+          : [comment, ...previous]
+      );
       setError('');
       return true;
     } catch (reason) {
@@ -187,26 +213,35 @@ export function CommentsSection({
   }
 
   async function loadMore(): Promise<void> {
-    if (nextCursor === null || loadingMore) return;
+    const controller = activeLoad.current;
+    if (nextCursor === null || loading || loadingMore || controller === null)
+      return;
     setLoadingMore(true);
     try {
       const page = await fetchComments(
         bearId,
-        new AbortController().signal,
+        controller.signal,
         20,
         nextCursor
       );
-      setComments((previous) => [...previous, ...page.comments]);
+      if (controller.signal.aborted) return;
+      setComments((previous) => [
+        ...previous,
+        ...page.comments.filter(
+          (item) => !previous.some((existing) => existing.id === item.id)
+        ),
+      ]);
       setNextCursor(page.nextCursor);
       setError('');
     } catch (reason) {
+      if (controller.signal.aborted) return;
       setError(
         reason instanceof Error
           ? reason.message
           : 'Could not load more comments.'
       );
     } finally {
-      setLoadingMore(false);
+      if (!controller.signal.aborted) setLoadingMore(false);
     }
   }
 

@@ -19,3 +19,11 @@ With cache-aside, the application checks the cache, loads on a miss, and stores 
 TTL bounds how long a copy can stay stale. Event-based invalidation clears it soon after a known write. The seed sends a PostgreSQL notification after commit, and the 30-second TTL covers missed notifications. Coalescing prevents a stampede by sharing one pending load for the same key.
 
 Redis helps when several API instances need one shared cache or when the cache needs more memory than one process can spare. Include the query and relevant scope in the key. If instances keep local copies too, send invalidation events to each instance. For shared loads, use distributed coordination if one load per instance is too much.
+
+## Task 3 – Live comments
+
+Polling sends requests on a timer. Long polling keeps each request open until there is an update or a timeout. SSE keeps one HTTP response open for server-to-browser events. WebSockets support messages in both directions. SSE fits comments because writes already use ordinary HTTP and browsers only need to receive updates.
+
+Ordering per entity means updates for the same bear are delivered in the order the server publishes them. A slow client can fill a stream's write buffer. The API closes that stream so the browser can reconnect and replay recent events or request a fresh snapshot.
+
+Each API instance has its own in-memory bus and replay history. A shared event transport would let both instances see each other's updates. After a restart, the browser fetches the latest comment list because the old event history is gone.

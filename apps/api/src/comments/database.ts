@@ -71,13 +71,15 @@ export class DrizzleCommentRepository implements CommentRepository {
     return rows.map(toComment);
   }
 
-  public async findOwner(id: string): Promise<string | null | undefined> {
+  public async findTarget(
+    id: string
+  ): Promise<Pick<Comment, 'authorId' | 'bearId'> | undefined> {
     const [row] = await this.database
-      .select({ authorId: comments.authorId })
+      .select({ authorId: comments.authorId, bearId: comments.bearId })
       .from(comments)
       .where(eq(comments.id, id))
       .limit(1);
-    return row?.authorId;
+    return row;
   }
 
   public async create(

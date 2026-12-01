@@ -70,7 +70,9 @@ export interface CommentRepository extends CommentReportRepository {
     input: NewComment,
     authorId?: string
   ) => Promise<Comment>;
-  findOwner: (id: string) => Promise<string | null | undefined>;
+  findTarget: (
+    id: string
+  ) => Promise<Pick<Comment, 'authorId' | 'bearId'> | undefined>;
   delete: (id: string) => Promise<boolean>;
 }
 
@@ -124,8 +126,10 @@ export class InMemoryCommentRepository implements CommentRepository {
     );
   }
 
-  public async findOwner(id: string): Promise<string | null | undefined> {
-    return this.comments.get(id)?.authorId;
+  public async findTarget(
+    id: string
+  ): Promise<Pick<Comment, 'authorId' | 'bearId'> | undefined> {
+    return this.comments.get(id);
   }
 
   public async create(

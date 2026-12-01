@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { CommentEvents } from './events.js';
 import { unauthorized, type ResolveSession } from '../auth/routes.js';
 import type { BearRepository } from '../bears/bear.js';
 import { bearParamsSchema } from '../bears/bear.js';
@@ -37,6 +38,35 @@ export function registerCommentRoutes(
   resolveSession: ResolveSession
 ): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
+  const events = new CommentEvents();
+  app.addHook('preClose', (done) => {
+    events.close();
+    done();
+  });
+
+  typedApp.get(
+    '/api/bears/:id/comments/stream',
+    {
+      exposeHeadRoute: false,
+      schema: {
+        tags: ['comments'],
+        summary: 'Stream comment changes',
+        params: bearParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      if (!(await bearExists(bears, id)))
+        throw new NotFoundError('Bear not found.');
+      const lastId = request.headers['last-event-id'];
+      return await reply
+        .type('text/event-stream; charset=utf-8')
+        .header('X-Accel-Buffering', 'no')
+        .send(
+          events.subscribe(id, typeof lastId === 'string' ? lastId : undefined)
+        );
+    }
+  );
 
   typedApp.get(
     '/api/bears/:id/comments',
@@ -114,6 +144,7 @@ export function registerCommentRoutes(
         request.body,
         user.id
       );
+      events.publish(comment.bearId, 'comment.created', comment.id);
       return await reply
         .code(201)
         .header('location', '/api/comments/' + comment.id)
@@ -141,9 +172,9 @@ export function registerCommentRoutes(
     async (request, reply) => {
       const user = await resolveSession(request.headers.cookie);
       if (user === undefined) throw unauthorized();
-      const owner = await comments.findOwner(request.params.commentId);
-      if (owner === undefined) throw new NotFoundError('Comment not found.');
-      if (user.role !== 'moderator' && owner !== user.id) {
+      const target = await comments.findTarget(request.params.commentId);
+      if (target === undefined) throw new NotFoundError('Comment not found.');
+      if (user.role !== 'moderator' && target.authorId !== user.id) {
         throw new HttpError(
           'You cannot delete this comment.',
           403,
@@ -154,6 +185,11 @@ export function registerCommentRoutes(
       if (!(await comments.delete(request.params.commentId))) {
         throw new NotFoundError('Comment not found.');
       }
+      events.publish(
+        target.bearId,
+        'comment.deleted',
+        request.params.commentId
+      );
       return await reply.code(204).send();
     }
   );
@@ -177,6 +213,16 @@ export function registerCommentRoutes(
       const result = await reports.report(request.params.commentId);
       if (result === undefined) {
         throw new NotFoundError('Comment not found.');
+      }
+      if (result.reportCount === 3 && result.hidden) {
+        const target = await comments.findTarget(request.params.commentId);
+        if (target !== undefined) {
+          events.publish(
+            target.bearId,
+            'comment.deleted',
+            request.params.commentId
+          );
+        }
       }
       return result;
     }

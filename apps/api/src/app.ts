@@ -148,7 +148,12 @@ export function buildApp(
     origin: [...corsAllowedOrigins],
     methods: ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS'],
     strictPreflight: true,
-    allowedHeaders: ['content-type', 'x-request-id', 'if-none-match'],
+    allowedHeaders: [
+      'content-type',
+      'x-request-id',
+      'if-none-match',
+      'last-event-id',
+    ],
     exposedHeaders: ['location', 'x-request-id', 'retry-after', 'etag'],
     credentials: true,
   });
