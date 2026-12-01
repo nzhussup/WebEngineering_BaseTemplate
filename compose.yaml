@@ -31,6 +31,17 @@ services:
       db:
         condition: service_healthy
 
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'apps/api/dist/jobs/worker.js']
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Set COMPOSE_DATABASE_URL in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     build:
       context: .

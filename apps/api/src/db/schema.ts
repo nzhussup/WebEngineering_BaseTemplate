@@ -1,11 +1,30 @@
 import {
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').notNull(),
+    status: text('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    lastError: text('last_error'),
+  },
+  (table) => [
+    index('jobs_status_run_at_idx').on(table.status, table.runAt),
+    index('jobs_status_locked_at_idx').on(table.status, table.lockedAt),
+  ]
+);
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),

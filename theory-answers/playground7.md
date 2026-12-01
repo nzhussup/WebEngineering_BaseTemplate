@@ -27,3 +27,13 @@ Polling sends requests on a timer. Long polling keeps each request open until th
 Ordering per entity means updates for the same bear are delivered in the order the server publishes them. A slow client can fill a stream's write buffer. The API closes that stream so the browser can reconnect and replay recent events or request a fresh snapshot.
 
 Each API instance has its own in-memory bus and replay history. A shared event transport would let both instances see each other's updates. After a restart, the browser fetches the latest comment list because the old event history is gone.
+
+## Task 4 – Background jobs
+
+The API saves the comment and queues moderation in one transaction. The user gets a response quickly and the worker can retry independently.
+
+At-least-once delivery retries after failure, so a handler may run more than once. At-most-once delivery avoids repeated delivery but may lose work after a crash. This queue retries up to three attempts and keeps exhausted jobs for inspection.
+
+`SKIP LOCKED` lets workers claim other jobs while one row is locked. The visibility timeout is the lease period during which a claimed job stays unavailable to other workers. An expired lease can be reclaimed. The attempt number prevents an old worker from finalizing a newer claim.
+
+A broker such as BullMQ or RabbitMQ makes sense when job traffic, routing, or queue-specific monitoring outgrows what the application database should handle.

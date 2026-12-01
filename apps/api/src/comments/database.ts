@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../database.js';
-import { comments } from '../db/schema.js';
+import { comments, jobs } from '../db/schema.js';
 import type {
   Comment,
   CommentCursor,
@@ -87,14 +87,20 @@ export class DrizzleCommentRepository implements CommentRepository {
     input: NewComment,
     authorId?: string
   ): Promise<Comment> {
-    const [row] = await this.database
-      .insert(comments)
-      .values({ bearId, author: input.author, text: input.text, authorId })
-      .returning();
-    if (row === undefined) {
-      throw new Error('The database did not return the created comment.');
-    }
-    return toComment(row);
+    return await this.database.transaction(async (transaction) => {
+      const [row] = await transaction
+        .insert(comments)
+        .values({ bearId, author: input.author, text: input.text, authorId })
+        .returning();
+      if (row === undefined) {
+        throw new Error('The database did not return the created comment.');
+      }
+      await transaction.insert(jobs).values({
+        type: 'moderate-comment',
+        payload: { commentId: row.id },
+      });
+      return toComment(row);
+    });
   }
 
   public async delete(id: string): Promise<boolean> {
