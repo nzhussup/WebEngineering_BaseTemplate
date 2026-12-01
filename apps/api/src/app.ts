@@ -153,6 +153,7 @@ export function buildApp(
       'x-request-id',
       'if-none-match',
       'last-event-id',
+      'idempotency-key',
     ],
     exposedHeaders: ['location', 'x-request-id', 'retry-after', 'etag'],
     credentials: true,

@@ -37,3 +37,11 @@ At-least-once delivery retries after failure, so a handler may run more than onc
 `SKIP LOCKED` lets workers claim other jobs while one row is locked. The visibility timeout is the lease period during which a claimed job stays unavailable to other workers. An expired lease can be reclaimed. The attempt number prevents an old worker from finalizing a newer claim.
 
 A broker such as BullMQ or RabbitMQ makes sense when job traffic, routing, or queue-specific monitoring outgrows what the application database should handle.
+
+## Task 5 – Idempotency
+
+A request can commit and its response can be lost. The client cannot tell whether it should retry, so exactly-once delivery cannot be guaranteed end to end. An idempotency key lets the server recognize a retry and return the saved response. The key, comment, and moderation job commit together.
+
+Repeated GET requests leave server state unchanged. Repeated DELETE requests leave the resource absent even if their status codes differ. A keyed POST adds similar retry safety for creating a comment.
+
+Workers retry for the same reason. A completed job cannot apply its update again, and the moderation update also preserves an existing hide timestamp.

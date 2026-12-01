@@ -1,12 +1,15 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../database.js';
-import { comments, jobs } from '../db/schema.js';
-import type {
-  Comment,
-  CommentCursor,
-  CommentPage,
-  CommentRepository,
-  NewComment,
+import { commentRequests, comments, jobs } from '../db/schema.js';
+import {
+  commentFingerprint,
+  commentSchema,
+  type Comment,
+  type CommentCursor,
+  type CommentPage,
+  type CommentRepository,
+  type IdempotentComment,
+  type NewComment,
 } from './comment.js';
 import type { CommentReportState } from './report.js';
 
@@ -87,20 +90,75 @@ export class DrizzleCommentRepository implements CommentRepository {
     input: NewComment,
     authorId?: string
   ): Promise<Comment> {
+    return await this.database.transaction(
+      async (transaction) =>
+        await this.insertComment(transaction, bearId, input, authorId)
+    );
+  }
+
+  public async createIdempotent(
+    bearId: string,
+    input: NewComment,
+    authorId: string,
+    key: string
+  ): Promise<IdempotentComment> {
+    const fingerprint = commentFingerprint(bearId, input);
+    const scope = and(
+      eq(commentRequests.userId, authorId),
+      eq(commentRequests.key, key)
+    );
     return await this.database.transaction(async (transaction) => {
-      const [row] = await transaction
-        .insert(comments)
-        .values({ bearId, author: input.author, text: input.text, authorId })
-        .returning();
-      if (row === undefined) {
-        throw new Error('The database did not return the created comment.');
+      const [reservation] = await transaction
+        .insert(commentRequests)
+        .values({ userId: authorId, key, fingerprint })
+        .onConflictDoNothing()
+        .returning({ key: commentRequests.key });
+      if (reservation === undefined) {
+        const [stored] = await transaction
+          .select()
+          .from(commentRequests)
+          .where(scope);
+        if (stored === undefined || stored.response === null)
+          throw new Error('Missing idempotent response.');
+        if (stored.fingerprint !== fingerprint)
+          return { conflict: true as const };
+        return {
+          comment: commentSchema.parse(stored.response),
+          replayed: true,
+        };
       }
-      await transaction.insert(jobs).values({
-        type: 'moderate-comment',
-        payload: { commentId: row.id },
-      });
-      return toComment(row);
+      const comment = await this.insertComment(
+        transaction,
+        bearId,
+        input,
+        authorId
+      );
+      await transaction
+        .update(commentRequests)
+        .set({ response: comment })
+        .where(scope);
+      return { comment, replayed: false };
     });
+  }
+
+  private async insertComment(
+    transaction: Pick<AppDatabase, 'insert'>,
+    bearId: string,
+    input: NewComment,
+    authorId?: string
+  ): Promise<Comment> {
+    const [row] = await transaction
+      .insert(comments)
+      .values({ bearId, author: input.author, text: input.text, authorId })
+      .returning();
+    if (row === undefined) {
+      throw new Error('The database did not return the created comment.');
+    }
+    await transaction.insert(jobs).values({
+      type: 'moderate-comment',
+      payload: { commentId: row.id },
+    });
+    return toComment(row);
   }
 
   public async delete(id: string): Promise<boolean> {

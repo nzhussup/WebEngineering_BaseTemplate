@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { CommentReportRepository, CommentReportState } from './report.js';
 
@@ -70,15 +70,58 @@ export interface CommentRepository extends CommentReportRepository {
     input: NewComment,
     authorId?: string
   ) => Promise<Comment>;
+  createIdempotent: (
+    bearId: string,
+    input: NewComment,
+    authorId: string,
+    key: string
+  ) => Promise<IdempotentComment>;
   findTarget: (
     id: string
   ) => Promise<Pick<Comment, 'authorId' | 'bearId'> | undefined>;
   delete: (id: string) => Promise<boolean>;
 }
 
+export type IdempotentComment =
+  | { readonly comment: Comment; readonly replayed: boolean }
+  | { readonly conflict: true };
+
+export function commentFingerprint(bearId: string, input: NewComment): string {
+  return createHash('sha256')
+    .update(JSON.stringify([bearId, input.author, input.text]))
+    .digest('hex');
+}
+
 export class InMemoryCommentRepository implements CommentRepository {
   private readonly comments = new Map<string, Comment>();
   private readonly reportStates = new Map<string, CommentReportState>();
+  private readonly requests = new Map<
+    string,
+    { fingerprint: string; comment: Promise<Comment> }
+  >();
+
+  public async createIdempotent(
+    bearId: string,
+    input: NewComment,
+    authorId: string,
+    key: string
+  ): Promise<IdempotentComment> {
+    const scope = JSON.stringify([authorId, key]);
+    const fingerprint = commentFingerprint(bearId, input);
+    const existing = this.requests.get(scope);
+    if (existing !== undefined) {
+      if (existing.fingerprint !== fingerprint) return { conflict: true };
+      return { comment: await existing.comment, replayed: true };
+    }
+    const comment = this.create(bearId, input, authorId);
+    this.requests.set(scope, { fingerprint, comment });
+    try {
+      return { comment: await comment, replayed: false };
+    } catch (error) {
+      this.requests.delete(scope);
+      throw error;
+    }
+  }
 
   public async list(
     bearId: string,

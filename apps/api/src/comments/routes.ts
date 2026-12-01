@@ -124,6 +124,7 @@ export function registerCommentRoutes(
         body: createCommentSchema,
         response: {
           201: commentSchema,
+          422: problemDetailsSchema,
           401: problemDetailsSchema,
           400: problemDetailsSchema,
           404: problemDetailsSchema,
@@ -139,12 +140,45 @@ export function registerCommentRoutes(
       if (!(await bearExists(bears, request.params.id))) {
         throw new NotFoundError('Bear not found.');
       }
-      const comment = await comments.create(
-        request.params.id,
-        request.body,
-        user.id
-      );
-      events.publish(comment.bearId, 'comment.created', comment.id);
+      const key = request.headers['idempotency-key'];
+      const parsed = z
+        .string()
+        .regex(/^[A-Za-z0-9._~-]{1,128}$/)
+        .safeParse(key);
+      if (key !== undefined && !parsed.success) {
+        throw new ValidationError('Invalid idempotency key.', [
+          {
+            path: 'idempotency-key',
+            message: 'Use 1–128 letters, digits or URL-safe punctuation.',
+          },
+        ]);
+      }
+      const result = parsed.success
+        ? await comments.createIdempotent(
+            request.params.id,
+            request.body,
+            user.id,
+            parsed.data
+          )
+        : {
+            comment: await comments.create(
+              request.params.id,
+              request.body,
+              user.id
+            ),
+            replayed: false,
+          };
+      if ('conflict' in result) {
+        throw new HttpError(
+          'This key was used for a different request.',
+          422,
+          'urn:problem:idempotency-conflict',
+          'Idempotency key conflict'
+        );
+      }
+      const { comment } = result;
+      if (!result.replayed)
+        events.publish(comment.bearId, 'comment.created', comment.id);
       return await reply
         .code(201)
         .header('location', '/api/comments/' + comment.id)
