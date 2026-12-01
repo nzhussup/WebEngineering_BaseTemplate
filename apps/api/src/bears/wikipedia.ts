@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AsyncCache } from './cache.js';
 import {
   bearsSchema,
   createBearId,
@@ -122,7 +123,9 @@ export function createWikipediaBearSource(
     return imageUrls;
   }
 
-  async function getBears(): Promise<readonly Bear[]> {
+  const cache = new AsyncCache<readonly Bear[]>(60_000, 1);
+
+  async function fetchBears(): Promise<readonly Bear[]> {
     const raw = await request({
       action: 'parse',
       page: 'List_of_ursids',
@@ -153,6 +156,10 @@ export function createWikipediaBearSource(
       if (error instanceof UpstreamError) throw error;
       throw new UpstreamError('Wikipedia returned invalid bear data.', 502);
     }
+  }
+
+  async function getBears(): Promise<readonly Bear[]> {
+    return await cache.get('ursids', fetchBears);
   }
 
   async function getBear(id: string): Promise<Bear | undefined> {

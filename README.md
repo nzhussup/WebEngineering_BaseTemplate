@@ -542,6 +542,19 @@ Put an in-process cache (TTL and maximum size, for example `lru-cache`) in front
 
 **Theory question:** Cache-aside versus read-through, TTL versus event-based invalidation, and the cache stampede problem. When would you move the cache to Redis, and what changes for cache keys and invalidation with several API instances?
 
+##### Bear list cache benchmark
+
+Autocannon measured `GET /api/bears` over loopback with 10 connections for five seconds per run. Both runs used the same one-bear fixture and a simulated 2 ms repository delay. Docker was unavailable for this measurement.
+
+| Bear list cache | Requests/sec | p99 |
+| --- | ---: | ---: |
+| Disabled | 3,637.4 | 4 ms |
+| Enabled | 42,313.6 | 0 ms at millisecond resolution |
+
+Both runs had zero errors and zero non-2xx responses. These figures measure the benefit of avoiding the simulated delay. For PostgreSQL timings, start the API with `CACHE_BEAR_LIST=false`, run `npm run bench:bears --workspace @playground/api`, then repeat with `CACHE_BEAR_LIST=true`.
+
+The coalescing test counts one Wikipedia fixture request for 50 simultaneous cold requests. After one warm read, `/metrics` reports 1 hit, 50 misses, 1 load, and 49 coalesced requests. The fixture has no image, so it only needs the species table fetch. In normal use, the API reads PostgreSQL and the Wikipedia source runs during seeding.
+
 #### Task 3: Live comments with Server-Sent Events
 
 Add `GET /api/bears/:id/comments/stream` (`text/event-stream`) that pushes `comment.created` and `comment.deleted` events from an in-process event bus; include event ids, a heartbeat every 15 seconds and support for `Last-Event-ID` so that a reconnecting client receives what it missed. The React app subscribes with `EventSource` and updates the list without reloading.

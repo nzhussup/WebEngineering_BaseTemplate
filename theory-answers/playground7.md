@@ -11,3 +11,11 @@ A private cache belongs to one client. A public response may also be reused by s
 - Stale-while-revalidate allows a cache to serve stale data briefly while checking for an update in the background.
 
 [HTTP caching specification](https://www.rfc-editor.org/rfc/rfc9111.html)
+
+## Task 2 – Server-side caching
+
+With cache-aside, the application checks the cache, loads on a miss, and stores the result. A read-through cache handles that loading itself through a configured loader.
+
+TTL bounds how long a copy can stay stale. Event-based invalidation clears it soon after a known write. The seed sends a PostgreSQL notification after commit, and the 30-second TTL covers missed notifications. Coalescing prevents a stampede by sharing one pending load for the same key.
+
+Redis helps when several API instances need one shared cache or when the cache needs more memory than one process can spare. Include the query and relevant scope in the key. If instances keep local copies too, send invalidation events to each instance. For shared loads, use distributed coordination if one load per instance is too much.

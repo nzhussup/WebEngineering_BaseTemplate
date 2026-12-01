@@ -34,6 +34,7 @@ const environmentSchema = z.object({
   CORS_ALLOWED_ORIGINS: z.string().default(defaultCorsOrigins),
   ENABLE_ERROR_TEST_ROUTE: booleanFromEnvironment,
   REPORT_IMPLEMENTATION: z.enum(['naive', 'safe']).default('safe'),
+  CACHE_BEAR_LIST: z.enum(['true', 'false']).default('true'),
   REPORT_TEST_API_URL: z.url().default('http://127.0.0.1:3000'),
   WIKIPEDIA_API_URL: z.url().default('https://en.wikipedia.org/w/api.php'),
   WIKIMEDIA_USER_AGENT: z
@@ -54,6 +55,7 @@ export interface AppConfig {
   readonly corsAllowedOrigins: readonly string[];
   readonly enableErrorTestRoute: boolean;
   readonly reportImplementation: 'naive' | 'safe';
+  readonly cacheBearList: boolean;
   readonly reportTestApiUrl: string;
   readonly wikipediaApiUrl: string;
   readonly wikimediaUserAgent: string;
@@ -91,6 +93,7 @@ export function loadConfig(environment: NodeJS.ProcessEnv): AppConfig {
         : corsAllowedOrigins,
     enableErrorTestRoute: parsed.ENABLE_ERROR_TEST_ROUTE,
     reportImplementation: parsed.REPORT_IMPLEMENTATION,
+    cacheBearList: parsed.CACHE_BEAR_LIST === 'true',
     reportTestApiUrl: parsed.REPORT_TEST_API_URL,
     wikipediaApiUrl: parsed.WIKIPEDIA_API_URL,
     wikimediaUserAgent: parsed.WIKIMEDIA_USER_AGENT,

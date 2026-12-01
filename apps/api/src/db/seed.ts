@@ -19,19 +19,22 @@ try {
   const fetchedBears = await source.getBears();
   const fetchedAt = new Date();
 
-  await database.orm
-    .insert(bears)
-    .values(fetchedBears.map((bear) => ({ ...bear, fetchedAt })))
-    .onConflictDoUpdate({
-      target: bears.id,
-      set: {
-        name: sql`excluded.name`,
-        binomial: sql`excluded.binomial`,
-        imageUrl: sql`excluded.image_url`,
-        range: sql`excluded.range`,
-        fetchedAt: sql`excluded.fetched_at`,
-      },
-    });
+  await database.orm.transaction(async (transaction) => {
+    await transaction
+      .insert(bears)
+      .values(fetchedBears.map((bear) => ({ ...bear, fetchedAt })))
+      .onConflictDoUpdate({
+        target: bears.id,
+        set: {
+          name: sql`excluded.name`,
+          binomial: sql`excluded.binomial`,
+          imageUrl: sql`excluded.image_url`,
+          range: sql`excluded.range`,
+          fetchedAt: sql`excluded.fetched_at`,
+        },
+      });
+    await transaction.execute(sql`NOTIFY bears_changed`);
+  });
 
   console.log(`Seeded ${fetchedBears.length} bears.`);
 } finally {

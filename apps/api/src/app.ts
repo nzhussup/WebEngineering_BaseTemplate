@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import type { BearRepository } from './bears/bear.js';
 import { DrizzleBearRepository } from './bears/database.js';
+import { CachedBearRepository } from './bears/cache.js';
 import { registerBearRoutes } from './bears/routes.js';
 import {
   createSessionResolver,
@@ -63,6 +64,7 @@ export function buildApp(
     corsAllowedOrigins?: readonly string[];
     database?: Database;
     logger?: boolean;
+    cacheBears?: boolean;
     secureSessionCookie?: boolean;
     resolveSession?: ResolveSession;
     reportImplementation?: 'naive' | 'safe';
@@ -86,6 +88,30 @@ export function buildApp(
       : new DrizzleCommentRepository(options.database.orm));
   if (bearRepository === undefined || commentRepository === undefined) {
     throw new Error('A database or both repositories are required.');
+  }
+  const cachedBears =
+    options.cacheBears === false
+      ? undefined
+      : new CachedBearRepository(bearRepository);
+  const listen = options.database?.listenForBearChanges;
+  if (cachedBears !== undefined && listen !== undefined) {
+    app.addHook('onReady', async () => {
+      try {
+        await listen(
+          () => {
+            cachedBears.invalidate();
+          },
+          (error) => {
+            app.log.warn(
+              { err: error },
+              'Bear cache notifications disconnected'
+            );
+          }
+        );
+      } catch (error) {
+        app.log.warn({ err: error }, 'Bear cache notifications unavailable');
+      }
+    });
   }
   const reportService =
     options.reportService ??
@@ -193,7 +219,10 @@ export function buildApp(
       }
     );
 
-    registerBearRoutes(app, bearRepository);
+    app.get('/metrics', async () => ({
+      bearListCache: cachedBears?.metrics() ?? null,
+    }));
+    registerBearRoutes(app, cachedBears ?? bearRepository);
     if (options.database !== undefined) {
       registerAuthRoutes(
         app,

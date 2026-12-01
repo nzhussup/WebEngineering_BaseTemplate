@@ -16,6 +16,7 @@ void test('bear ETags track representations and comments stay private', async (c
     bearRepository: new InMemoryBearRepository([bear]),
     commentRepository: new InMemoryCommentRepository(),
     logger: false,
+    cacheBears: false,
   });
   context.after(async () => {
     await app.close();

@@ -14,6 +14,7 @@ const app = buildApp({
   corsAllowedOrigins: config.corsAllowedOrigins,
   enableErrorTestRoute: config.enableErrorTestRoute,
   reportImplementation: config.reportImplementation,
+  cacheBears: config.cacheBearList,
 });
 
 try {
